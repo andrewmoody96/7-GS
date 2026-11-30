@@ -25,6 +25,23 @@ Championship), then Review Week, so seasons stay quarterly. Titles: Division Tit
 Seeds, Best Records, Conference Champs, League Champs. Teams that are out play Exhibition
 series. Twelve postseason badges in every tier, Finishing Strong among them.
 
+Also in 2.0: a bracket screen (Team → Playoffs), round names in each sport's words, a
+Playoff Trips counter beside the five titles, a steadier simulated league (a .600 season
+makes the playoffs about 85% of the time) and fresh opponents first in the schedule.
+Released as v2.0.0-beta. Plan and decisions: [GAME_DESIGN §8a](GAME_DESIGN.md#8a-playoffs-planned-for-20).
+
+## Out of beta (after the first season wraps, about February 2027)
+
+"Beta" comes off once the owner's first full season, playoffs included, is played on 2.0.
+Its own release.
+
+## Native iOS app (the step after that)
+
+The developer account is in hand. Start by wrapping the existing app (Capacitor) to reach
+the App Store with almost all of today's code, then add native features one at a time:
+location reminders, on-device scheduled reminders, widgets. A full SwiftUI rewrite only if
+the wrap falls short.
+
 ## 2.1
 
 - **Playoff picture screen.**
@@ -42,9 +59,8 @@ series. Twelve postseason badges in every tier, Finishing Strong among them.
 - **Passkey sign-in**, so no code is needed on a device you've used before.
 - **More sports** for themes.
 - **Location reminders** ("when I get to the gym"). A web app can't watch your location
-  while it's closed, on iOS or Android, so this needs a native App Store / Play Store app
-  (for example the current app wrapped with Capacitor): a developer account, store review
-  and a location privacy policy. Worth it only if the app goes commercial. A smaller step
+  while it's closed, on iOS or Android, so this comes with the native iOS app (above),
+  plus a location privacy policy for the store listing. A smaller step
   first: a link to each task, plus a guide to using it in an iPhone Shortcuts "when I
   arrive" automation (iPhone only, set up by hand).
 

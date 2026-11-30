@@ -532,7 +532,7 @@ people). They invite unfairness and cheating; your league stays yours.
 | 1–9 | Regular season: 4 division rivals, 3 others from your conference, 2 from the other conference |
 | 10 | Conference Semifinals |
 | 11 | Conference Championship Series |
-| 12 | League Championship |
+| 12 | League Championship Series |
 | 13 | Review Week |
 
 Every round is one week and one best-of-7 series, so the daily routine never changes;
@@ -552,6 +552,33 @@ weekly series is what keeps people playing 4 days out of 7.
 - Seeding is bragging rights, not a rule perk: your series is decided by your own runs
   against your own runs to win, whoever the opponent is.
 
+### Round names by sport
+
+Each sport uses its natural word, never a real trophy or brand name. Only one round is on
+screen at a time (week 10, 11 or 12). Short forms are for the top bar.
+
+| Week | Baseball | Basketball | Hockey |
+|---|---|---|---|
+| 10 | Conference Semifinals (Conf. Semifinals) | Conference Semifinals (Conf. Semifinals) | Conference Semifinal (Conf. Semifinal) |
+| 11 | Conference Championship Series (Conf. Championship) | Conference Finals (Conf. Finals) | Conference Final (Conf. Final) |
+| 12 | League Championship Series (League Championship) | League Finals | League Final |
+
+Title counters and **Exhibition** read the same in every sport.
+
+### The bracket
+
+Its own screen, **Team → Playoffs**, linked from Standings and (in weeks 10–12) from a
+line under Today's headline ("Conference Semifinals · (4) vs (1) · Bracket ›").
+
+- Each conference: its two Semifinals on the left, joined to its Final on the right. The
+  League Championship Series sits below both, in scoreboard green. Numbers are seeds.
+- Your series is outlined and your row shaded; while it's on, it reads "Game 5 tonight".
+  The other series are simulated and update as their games go final ("Through game 4").
+- Before week 10 it shows when the playoffs start and the seeds as they stand. After the
+  playoffs it stays with that season as the record of who won.
+- Seeds also show beside both teams on Today's scoreboard and in last night's result.
+- The race picture (clinch scenarios, magic numbers) is 2.1, not this screen.
+
 ### Titles
 
 | Counter | How you win it |
@@ -565,9 +592,42 @@ weekly series is what keeps people playing 4 days out of 7.
 - **Existing titles carry over** under their real meaning: today's conference titles
   become Top Seeds and league titles become Best Records. No one becomes a champion
   retroactively.
+- **Playoff Trips** counts the seasons you made the playoffs. It isn't a title, but it's
+  the counter most players will move.
+- **Team page:** six tiles in two rows, regular season over postseason: Division Titles,
+  Top Seeds, Best Records / Playoff Trips, Conf. Champs, League Champs. A championship
+  tile above zero turns gold with a 🏆. Team History's career stats show the same six.
 - **No trophy names.** Titles stay plain (no invented or real trophy names), which keeps
   branding questions out of the way.
 - Ties as today: overall record, then division, then conference, then run differential.
+
+### The simulated league: a steady league
+
+The other 29 teams are simulated. Every simulated win is another team's loss, so the
+league can't quietly be made weaker; instead it's tuned so **your** season decides more
+than a rival's luck. The same rules apply to every team and none of them looks at your
+record (no rubber-banding).
+
+- **Calmer spread:** team strengths about .400–.600 for the season (was about .350–.650,
+  with a few running hot).
+- **Steadier weeks:** a simulated team's week lands closer to what its strength predicts,
+  so fewer fluke 7–0 weeks let a middling rival run away.
+- **Hot and cold weeks:** each week every simulated team gets a small random lift or dip,
+  so the standings move and a rival can stumble.
+- **Second-half settling:** from week 5, strengths drift partway back toward .500, so
+  races stay close into weeks 7–9 and fewer players are out early.
+
+Target odds of making the playoffs (simulated): .450 → about 10%, .500 → 32%, .550 → 61%,
+.600 → 85%, .650 → 97%. A season that converts to 2.0 keeps the league it started with
+(changing strengths mid-season would rewrite records already shown); the steady league
+starts with seasons that begin on 2.0.
+
+### Opponents: fresh first
+
+The 4 division series are against your division rivals as dealt that season. For the
+other 5 (3 from your conference, 2 from the other), the schedule prefers teams you
+haven't played in your last 4 seasons, so every team comes up within about a year. A
+converted season's remaining weeks are drawn the same way.
 
 ### Out of the playoffs: Exhibition
 
@@ -589,6 +649,10 @@ existing badges don't change. 2.1 adds two more postseason badges and the first 
 badges. List and rules: [ACHIEVEMENTS.md](ACHIEVEMENTS.md#planned-for-20).
 
 ### Rolling out 2.0
+
+**Version:** v2.0.0-beta. "Beta" stays until the owner's first season wraps (converted
+Season 1: playoffs end January 31, 2027, Review Week February 1–7); leaving beta is its
+own release after that.
 
 **Target: deploy Sunday evening, December 20, 2026.** It goes live for everyone on the
 same day, whenever their season started: no one waits on their sign-up date, and there's
@@ -616,13 +680,6 @@ no shared calendar (every league keeps its own).
 
 - A playoff picture screen.
 - Two more badges (Scoreboard Watching, Back-to-Back) and the secret badges.
-
-### Still to decide
-
-- The Team page grid for five title counters.
-- Sport-specific words (pennant, Finals, Cup) where they fit.
-- Tuning the simulated teams so a strong season usually makes the playoffs.
-- Whether 9 series a season still reaches all 29 teams within about a year.
 
 ## 9. Core screens (PWA)
 
