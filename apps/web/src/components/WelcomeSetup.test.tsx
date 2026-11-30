@@ -103,4 +103,28 @@ describe('welcome setup on first sign-in', () => {
     expect(await screen.findByRole('dialog', { name: 'How it works' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Your team' })).toBeNull();
   });
+
+  it('goes home after the last step, even before the server has answered (no second run-through)', async () => {
+    window.localStorage.clear();
+    const user = userEvent.setup();
+    // A real network: every call takes a moment.
+    const { api } = createMockApi({ storage: null, realNow: () => Date.parse('2026-10-02T17:00:00Z'), scenario: 'preseason', fresh: true, latencyMs: 150 });
+    const link = await api.call('requestMagicLink', { body: { email: 'slow@example.com' } });
+    await api.call('verifyMagicLink', { body: { token: link.devToken!, timezone: 'America/Chicago' } });
+    render(
+      <AppProviders api={api} queue={new CheckoffQueue()} queryClient={createQueryClient()}>
+        <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+    expect(await screen.findByRole('heading', { name: 'Your team' }, { timeout: 3000 })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'I’ll finish this later' }));
+    expect(await screen.findByRole('dialog', { name: 'How it works' }, { timeout: 3000 })).toBeInTheDocument();
+    // Wait out the save: the setup must not come back.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.queryByRole('heading', { name: 'Your team' })).toBeNull();
+    expect((await api.call('getMe')).setupDone).toBe(true);
+  });
 });
+

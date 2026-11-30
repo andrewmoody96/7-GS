@@ -4,7 +4,7 @@
 //
 // The step lives in the address (/setup?step=…), so a reload or a sport switch keeps it.
 
-import type { StarterDto, TaskDto } from '@7gs/contracts';
+import type { MeDto, StarterDto, TaskDto } from '@7gs/contracts';
 import { addDays, LIMITS, localDateOf, type LocalDate } from '@7gs/rules';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
@@ -50,10 +50,17 @@ export function SetupScreen() {
   const back = index > 0 ? () => go(STEPS[index - 1]!) : null;
   const updateMe = useUpdateMe();
   const me = useMeQuery();
+  const qc = useQueryClient();
   // Done (or skipped): remembered on the account so it shows once, then home, where the
-  // How it works guide opens for a first visit.
+  // How it works guide opens for a first visit. The account is marked done here first, not
+  // when the server answers: the app sends anyone not done back to the setup, so leaving
+  // before the answer used to start it over from step 1.
   const finish = () => {
-    if (me.data && !me.data.setupDone) updateMe.mutate({ setupDone: true });
+    if (me.data && !me.data.setupDone) {
+      void qc.cancelQueries({ queryKey: qk.me });
+      qc.setQueryData<MeDto>(qk.me, (old) => (old ? { ...old, setupDone: true } : old));
+      updateMe.mutate({ setupDone: true }, { onError: () => void qc.invalidateQueries({ queryKey: qk.me }) });
+    }
     navigate('/', { replace: true, state: { guide: true } });
   };
 
