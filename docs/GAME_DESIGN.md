@@ -549,6 +549,7 @@ weekly series is what keeps people playing 4 days out of 7.
   count all 12 weeks.
 - From week 6 the standings mark the race: **x** clinched a playoff spot, **y** clinched
   the division, **z** clinched Top Seed, **e** eliminated (mathematically out).
+- A playoff series tied on games and runs (no-decisions) goes to the higher seed.
 - Seeding is bragging rights, not a rule perk: your series is decided by your own runs
   against your own runs to win, whoever the opponent is.
 
@@ -608,7 +609,7 @@ league can't quietly be made weaker; instead it's tuned so **your** season decid
 than a rival's luck. The same rules apply to every team and none of them looks at your
 record (no rubber-banding).
 
-- **Calmer spread:** team strengths about .400–.600 for the season (was about .350–.650,
+- **Calmer spread:** team strengths about .380–.620 for the season (was about .350–.650,
   with a few running hot).
 - **Steadier weeks:** a simulated team's week lands closer to what its strength predicts,
   so fewer fluke 7–0 weeks let a middling rival run away.
@@ -617,8 +618,9 @@ record (no rubber-banding).
 - **Second-half settling:** from week 5, strengths drift partway back toward .500, so
   races stay close into weeks 7–9 and fewer players are out early.
 
-Target odds of making the playoffs (simulated): .450 → about 10%, .500 → 32%, .550 → 61%,
-.600 → 85%, .650 → 97%. A season that converts to 2.0 keeps the league it started with
+Odds of making the playoffs, measured on the rules over 300 simulated leagues: .450 →
+about 15%, .500 → 34%, .550 → 64%, .600 → 85%, .650 → 95%. (A .450 player sometimes
+finishes above .500: that luck is theirs.) A season that converts to 2.0 keeps the league it started with
 (changing strengths mid-season would rewrite records already shown); the steady league
 starts with seasons that begin on 2.0.
 
@@ -626,8 +628,9 @@ starts with seasons that begin on 2.0.
 
 The 4 division series are against your division rivals as dealt that season. For the
 other 5 (3 from your conference, 2 from the other), the schedule prefers teams you
-haven't played in your last 4 seasons, so every team comes up within about a year. A
-converted season's remaining weeks are drawn the same way.
+haven't played in longest. Division rivals are dealt at random each season, so a year
+(four seasons) usually reaches 27–29 of the 29 teams, and any six seasons in a row reach
+all of them. A converted season's remaining weeks are drawn the same way.
 
 ### Out of the playoffs: Exhibition
 

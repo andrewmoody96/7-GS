@@ -11,6 +11,8 @@ export * from './streaks';
 export * from './rainout';
 export * from './season';
 export * from './opponents';
+export * from './playoffs';
+export * from './bracket';
 export * from './lineup';
 export * from './checkoff';
 export * from './week';

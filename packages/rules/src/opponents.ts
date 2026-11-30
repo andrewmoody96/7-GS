@@ -4,6 +4,8 @@
 // series, and passes the names already played so a town doesn't come round again until
 // every one has been played.
 
+import { convertedSeason, RACE_MARKS_FROM_SERIES, REGULAR_SERIES, seasonFormat, type PlayoffsFrom } from './playoffs';
+
 /** Small towns and small cities, by first letter. Each appears once. */
 const TOWNS: Record<string, readonly string[]> = {
   A: ['Alpena', 'Ashtabula', 'Abilene', 'Ames', 'Athens', 'Antigo'],
@@ -119,7 +121,7 @@ export function hashSeed(input: string): number {
   return hash >>> 0;
 }
 
-function mulberry32(seed: number): () => number {
+export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -205,7 +207,7 @@ export interface LeagueTeam {
   colors: readonly [string, string];
 }
 
-function shuffle<T>(list: readonly T[], random: () => number): T[] {
+export function shuffle<T>(list: readonly T[], random: () => number): T[] {
   const out = [...list];
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -312,47 +314,85 @@ export interface ScheduledOpponent {
 
 const scheduleCache = new Map<string, { list: ScheduledOpponent[]; lastSeen: Map<number, number> }>();
 
+/** A 2.0 season's regular-season series, by tier (GAME_DESIGN §8a). */
+export const PLAYOFF_SCHEDULE_TIERS = { division: 4, regular: 3, irregular: 2 } as const;
+
+const fromKey = (from: PlayoffsFrom) => (from === null ? '-' : `${from.season}.${from.fromSeries}`);
+
 /**
- * The player's 12 opponents for a season, in order, and when each team was last faced
- * (season number) by the end of it. Teams faced longest ago (or never) are chosen first.
+ * The player's regular-season opponents for a season, in order (12 for a 1.x season, 9
+ * for a 2.0 one), and when each team was last faced (season number) by the end of it.
+ * Teams faced longest ago (or never) are chosen first, so every team comes round within
+ * about a year. A season that converted to 2.0 part-way keeps the series it had played
+ * and draws the rest.
  */
-function seasonPlan(leagueSeed: number, seasonNumber: number): { list: ScheduledOpponent[]; lastSeen: Map<number, number> } {
-  const key = `${leagueSeed}:${seasonNumber}`;
+function seasonPlan(
+  leagueSeed: number,
+  seasonNumber: number,
+  from: PlayoffsFrom,
+): { list: ScheduledOpponent[]; lastSeen: Map<number, number> } {
+  const key = `${leagueSeed}:${seasonNumber}:${fromKey(from)}`;
   const cached = scheduleCache.get(key);
   if (cached) return cached;
-  const before = seasonNumber > 1 ? seasonPlan(leagueSeed, seasonNumber - 1) : { list: [], lastSeen: new Map<number, number>() };
+  const before = seasonNumber > 1 ? seasonPlan(leagueSeed, seasonNumber - 1, from) : { list: [], lastSeen: new Map<number, number>() };
   const random = mulberry32(hashSeed(`${leagueSeed}:schedule:${seasonNumber}`));
   const align = seasonAlignment(leagueSeed, seasonNumber);
   const mine = align.divisionOf(YOU);
   const myConference = align.conferenceOf(YOU);
   const others = Array.from({ length: LEAGUE_SIZE }, (_, i) => i);
   const rivals = align.divisions[mine]!.filter((t) => t !== YOU);
+  const conferenceTeams = others.filter((t) => align.conferenceOf(t) === myConference && align.divisionOf(t) !== mine);
+  const otherConference = others.filter((t) => align.conferenceOf(t) !== myConference);
   const staleFirst = (teams: number[], count: number) =>
     shuffle(teams, random)
       .sort((a, b) => (before.lastSeen.get(a) ?? 0) - (before.lastSeen.get(b) ?? 0))
       .slice(0, count);
-  const regular = staleFirst(
-    others.filter((t) => align.conferenceOf(t) === myConference && align.divisionOf(t) !== mine),
-    SCHEDULE_TIERS.regular,
-  );
-  const irregular = staleFirst(
-    others.filter((t) => align.conferenceOf(t) !== myConference),
-    SCHEDULE_TIERS.irregular,
-  );
-  const list = shuffle(
-    [
-      ...rivals.map((slot) => ({ slot, tier: 'division' as const })),
-      ...regular.map((slot) => ({ slot, tier: 'regular' as const })),
-      ...irregular.map((slot) => ({ slot, tier: 'irregular' as const })),
-    ],
-    random,
-  );
-  // Not the team that closed last season.
-  const last = before.list.at(-1)?.slot;
-  if (last !== undefined && list[0]!.slot === last) {
-    const swap = list.findIndex((x) => x.slot !== last);
-    [list[0], list[swap]] = [list[swap]!, list[0]!];
+  const tiered = (tiers: { division: number; regular: number; irregular: number }) =>
+    shuffle(
+      [
+        ...rivals.map((slot) => ({ slot, tier: 'division' as const })),
+        ...staleFirst(conferenceTeams, tiers.regular).map((slot) => ({ slot, tier: 'regular' as const })),
+        ...staleFirst(otherConference, tiers.irregular).map((slot) => ({ slot, tier: 'irregular' as const })),
+      ],
+      random,
+    );
+
+  let list: ScheduledOpponent[];
+  if (seasonFormat(from, seasonNumber) === 'classic') {
+    list = tiered(SCHEDULE_TIERS);
+    avoidOpeningWithLastOpponent(list, before.list);
+  } else if (!convertedSeason(from, seasonNumber)) {
+    list = tiered(PLAYOFF_SCHEDULE_TIERS);
+    avoidOpeningWithLastOpponent(list, before.list);
+  } else {
+    // Converted part-way: the 1.x series already played stay exactly as they were (the
+    // same draw a 1.x season makes); the rest of the 9 are drawn toward 2.0's tiers.
+    const classic = tiered(SCHEDULE_TIERS);
+    avoidOpeningWithLastOpponent(classic, before.list);
+    const kept = classic.slice(0, from!.fromSeries - 1);
+    const played = new Set(kept.map((x) => x.slot));
+    const count = (tier: OpponentTier) => kept.filter((x) => x.tier === tier).length;
+    let slots = Math.max(0, REGULAR_SERIES - kept.length);
+    const drawn: ScheduledOpponent[] = [];
+    const take = (teams: number[], n: number, tier: OpponentTier) => {
+      const fresh = staleFirst(
+        teams.filter((t) => !played.has(t)),
+        Math.min(slots, Math.max(0, n)),
+      );
+      for (const slot of fresh) {
+        drawn.push({ slot, tier });
+        played.add(slot);
+        slots--;
+      }
+    };
+    take(rivals, rivals.length, 'division');
+    take(conferenceTeams, PLAYOFF_SCHEDULE_TIERS.regular - count('regular'), 'regular');
+    take(otherConference, PLAYOFF_SCHEDULE_TIERS.irregular - count('irregular'), 'irregular');
+    take(conferenceTeams, slots, 'regular');
+    take(otherConference, slots, 'irregular');
+    list = [...kept, ...shuffle(drawn, random)];
   }
+
   const lastSeen = new Map(before.lastSeen);
   for (const x of list) lastSeen.set(x.slot, seasonNumber);
   const plan = { list, lastSeen };
@@ -361,18 +401,31 @@ function seasonPlan(leagueSeed: number, seasonNumber: number): { list: Scheduled
   return plan;
 }
 
-/** The player's opponents for a season, Series 1–12. */
-export function seasonSchedule(leagueSeed: number, seasonNumber: number): ScheduledOpponent[] {
-  return seasonPlan(leagueSeed, seasonNumber).list;
+/** Not the team that closed last season's regular season. */
+function avoidOpeningWithLastOpponent(list: ScheduledOpponent[], previous: readonly ScheduledOpponent[]): void {
+  const last = previous.at(-1)?.slot;
+  if (last !== undefined && list[0]!.slot === last) {
+    const swap = list.findIndex((x) => x.slot !== last);
+    [list[0], list[swap]] = [list[swap]!, list[0]!];
+  }
+}
+
+/** The player's regular-season opponents for a season: Series 1–12 (1.x) or 1–9 (2.0). */
+export function seasonSchedule(leagueSeed: number, seasonNumber: number, from: PlayoffsFrom = null): ScheduledOpponent[] {
+  return seasonPlan(leagueSeed, seasonNumber, from).list;
 }
 
 /**
- * Which league team a series is against (`seriesNumber` 1–12). A Head Start week (series 0)
- * gets a team from the other conference that isn't on the season's schedule.
+ * Which league team a regular-season series is against (`seriesNumber` 1–12, or 1–9 in a
+ * 2.0 season; a 2.0 season's playoff weeks come from `postseasonOpponent`). A Head Start
+ * week (series 0) gets a team from the other conference that isn't on the season's schedule.
  */
-export function scheduledOpponent(leagueSeed: number, seasonNumber: number, seriesNumber: number): ScheduledOpponent {
-  const list = seasonSchedule(leagueSeed, seasonNumber);
-  if (seriesNumber >= 1) return list[(seriesNumber - 1) % list.length]!;
+export function scheduledOpponent(leagueSeed: number, seasonNumber: number, seriesNumber: number, from: PlayoffsFrom = null): ScheduledOpponent {
+  const list = seasonSchedule(leagueSeed, seasonNumber, from);
+  if (seriesNumber > list.length) {
+    throw new RangeError(`Series ${seriesNumber} of season ${seasonNumber} is a playoff week: use postseasonOpponent`);
+  }
+  if (seriesNumber >= 1) return list[seriesNumber - 1]!;
   const align = seasonAlignment(leagueSeed, seasonNumber);
   const onSchedule = new Set(list.map((x) => x.slot));
   const slot = Array.from({ length: LEAGUE_SIZE }, (_, i) => i).find(
@@ -395,6 +448,9 @@ export interface StandingsGame {
   margin: number;
 }
 
+/** The race as standings mark it from week 6 of a 2.0 season (GAME_DESIGN §8a). */
+export type RaceMark = 'x' | 'y' | 'z' | 'e';
+
 export interface StandingsRow {
   team: number;
   wins: number;
@@ -406,6 +462,11 @@ export interface StandingsRow {
   runDiff: number;
   /** Behind the leader of the table it's shown in. */
   gamesBack: number;
+  /**
+   * 2.0 seasons, from week 6: z clinched Top Seed, y clinched the division, x clinched a
+   * playoff spot, e eliminated. null otherwise.
+   */
+  mark: RaceMark | null;
 }
 
 export interface SeasonStandings {
@@ -414,17 +475,20 @@ export interface SeasonStandings {
   divisions: StandingsRow[][];
   /** Each conference's 15 rows, best first. */
   conferences: StandingsRow[][];
-  /** Every game of the season is in. */
+  /** Every regular-season game is in (84 a team in 1.x, 63 in 2.0). */
   complete: boolean;
-  /** Once complete: whether the player finished first in their division / conference / league. */
   /** All 30 teams, best first: the league title race. */
   league: StandingsRow[];
+  /**
+   * Once complete: whether the player finished first in their division / conference
+   * (Top Seed) / league (Best Record).
+   */
   titles: { division: boolean; conference: boolean; league: boolean } | null;
+  /** Regular-season games a team plays: 84 (1.x) or 63 (2.0). */
+  gamesPerTeam: number;
 }
 
-const GAMES_PER_TEAM = 84;
-
-/** Each team's strength for the season (about .350–.650; a few run hot). */
+/** Each team's strength for a 1.x season (about .350–.650; a few run hot). */
 function strengths(leagueSeed: number, seasonNumber: number): number[] {
   const random = mulberry32(hashSeed(`${leagueSeed}:strength:${seasonNumber}`));
   return Array.from({ length: TEAM_COUNT }, () => {
@@ -433,19 +497,81 @@ function strengths(leagueSeed: number, seasonNumber: number): number[] {
   });
 }
 
+/**
+ * The steady league (2.0 seasons that start on 2.0, GAME_DESIGN §8a): strengths about
+ * .380–.620, steadier weeks, small hot and cold weeks, and strengths drifting back toward
+ * .500 in the second half. The same for every team; none of it looks at the player.
+ */
+export const STEADY_LEAGUE = {
+  spread: 0.12,
+  /** How far a week's result sits from its expected split, against pure chance (1). */
+  steadiness: 0.6,
+  /** Standard deviation of a team's weekly lift or dip. */
+  form: 0.04,
+  /** From this week (0-based), strengths keep this share of their distance from .500. */
+  settleFromWeek: 4,
+  settleTo: 0.6,
+} as const;
+
+function steadyStrengths(leagueSeed: number, seasonNumber: number): number[] {
+  const random = mulberry32(hashSeed(`${leagueSeed}:steady-strength:${seasonNumber}`));
+  return Array.from({ length: TEAM_COUNT }, () => 0.5 + (random() + random() - 1) * STEADY_LEAGUE.spread);
+}
+
+/** Each team's strength for a season: the steady league for seasons begun on 2.0. */
+export function teamStrengths(leagueSeed: number, seasonNumber: number, from: PlayoffsFrom = null): number[] {
+  const steady = seasonFormat(from, seasonNumber) === 'playoffs' && !convertedSeason(from, seasonNumber);
+  return steady ? steadyStrengths(leagueSeed, seasonNumber) : strengths(leagueSeed, seasonNumber);
+}
+
+/** A normally distributed draw (Box–Muller). */
+function gauss(random: () => number): number {
+  return Math.sqrt(-2 * Math.log(random() + 1e-12)) * Math.cos(2 * Math.PI * random());
+}
+
+/** Chance that a team of strength a beats one of strength b (log5). */
+export function log5(a: number, b: number): number {
+  return (a * (1 - b)) / (a * (1 - b) + b * (1 - a));
+}
+
 const pct = (w: number, l: number) => (w + l === 0 ? 0 : w / (w + l));
 
+/** Best first: overall record, then division, then conference, then run differential. */
+function orderRows(list: StandingsRow[]): StandingsRow[] {
+  return [...list].sort(
+    (x, y) =>
+      pct(y.wins, y.losses) - pct(x.wins, x.losses) ||
+      pct(y.divWins, y.divLosses) - pct(x.divWins, x.divLosses) ||
+      pct(y.conferenceWins, y.conferenceLosses) - pct(x.conferenceWins, x.conferenceLosses) ||
+      y.runDiff - x.runDiff ||
+      x.team - y.team,
+  );
+}
+
 /**
- * A season's standings so far. `daysSettled` (0–84) is how many of the season's days have
- * gone final: the other teams' games through then count, and the player's decided games.
+ * A season's standings so far. `daysSettled` is how many of the regular season's days
+ * have gone final (0–84 in 1.x, 0–63 in 2.0): the other teams' games through then count,
+ * and the player's decided games. A 2.0 season's standings are the regular season only.
  * Titles: best record in the division, in the conference, and across the whole league.
  * Ties: overall record, then record in the division, then in the conference, then run
  * differential (no head-to-head).
  */
-export function seasonStandings(leagueSeed: number, seasonNumber: number, games: readonly StandingsGame[], daysSettled: number): SeasonStandings {
+export function seasonStandings(
+  leagueSeed: number,
+  seasonNumber: number,
+  games: readonly StandingsGame[],
+  daysSettled: number,
+  from: PlayoffsFrom = null,
+): SeasonStandings {
   const alignment = seasonAlignment(leagueSeed, seasonNumber);
-  const schedule = seasonSchedule(leagueSeed, seasonNumber);
-  const strength = strengths(leagueSeed, seasonNumber);
+  const schedule = seasonSchedule(leagueSeed, seasonNumber, from);
+  const playoffs = seasonFormat(from, seasonNumber) === 'playoffs';
+  // A season that converted part-way keeps the league it started with: changing it would
+  // rewrite records already shown. The steady league starts with seasons begun on 2.0.
+  const steady = playoffs && !convertedSeason(from, seasonNumber);
+  const weeks = schedule.length;
+  const gamesPerTeam = weeks * 7;
+  const strength = steady ? steadyStrengths(leagueSeed, seasonNumber) : strengths(leagueSeed, seasonNumber);
   const rows: StandingsRow[] = Array.from({ length: TEAM_COUNT }, (_, team) => ({
     team,
     wins: 0,
@@ -456,6 +582,7 @@ export function seasonStandings(leagueSeed: number, seasonNumber: number, games:
     conferenceLosses: 0,
     runDiff: 0,
     gamesBack: 0,
+    mark: null,
   }));
   const record = (winner: number, loser: number, margin: number) => {
     const w = rows[winner]!;
@@ -474,8 +601,9 @@ export function seasonStandings(leagueSeed: number, seasonNumber: number, games:
     }
   };
 
-  // The player's games, as played.
-  for (const g of games) {
+  // The player's regular-season games, as played.
+  const regular = games.filter((g) => g.seriesNumber >= 1 && g.seriesNumber <= weeks);
+  for (const g of regular) {
     const opponent = schedule[g.seriesNumber - 1]?.slot;
     if (opponent === undefined || g.result === null) continue;
     if (g.result === 'W') record(YOU, opponent, Math.max(1, g.margin));
@@ -483,49 +611,66 @@ export function seasonStandings(leagueSeed: number, seasonNumber: number, games:
   }
 
   // Everyone else, a week at a time: paired at random, seven games each.
-  const days = Math.max(0, Math.min(GAMES_PER_TEAM, daysSettled));
-  for (let week = 0; week < schedule.length; week++) {
-    const random = mulberry32(hashSeed(`${leagueSeed}:week:${seasonNumber}:${week}`));
+  const days = Math.max(0, Math.min(gamesPerTeam, daysSettled));
+  for (let week = 0; week < weeks; week++) {
     const busy = new Set([YOU, schedule[week]!.slot]);
-    const free = shuffle(
-      Array.from({ length: TEAM_COUNT }, (_, i) => i).filter((t) => !busy.has(t)),
-      random,
-    );
+    const pairUp = (random: () => number) =>
+      shuffle(
+        Array.from({ length: TEAM_COUNT }, (_, i) => i).filter((t) => !busy.has(t)),
+        random,
+      );
+    if (!steady) {
+      const random = mulberry32(hashSeed(`${leagueSeed}:week:${seasonNumber}:${week}`));
+      const free = pairUp(random);
+      for (let i = 0; i + 1 < free.length; i += 2) {
+        const a = free[i]!;
+        const b = free[i + 1]!;
+        const pA = log5(strength[a]!, strength[b]!);
+        for (let game = 0; game < 7; game++) {
+          const roll = random();
+          const margin = 1 + Math.floor(random() * 5);
+          if (week * 7 + game >= days) continue;
+          if (roll < pA) record(a, b, margin);
+          else record(b, a, margin);
+        }
+      }
+      continue;
+    }
+    const random = mulberry32(hashSeed(`${leagueSeed}:steady-week:${seasonNumber}:${week}`));
+    const settle = week >= STEADY_LEAGUE.settleFromWeek ? STEADY_LEAGUE.settleTo : 1;
+    const form = strength.map((s) => Math.min(0.8, Math.max(0.2, 0.5 + (s - 0.5) * settle + gauss(random) * STEADY_LEAGUE.form)));
+    const free = pairUp(random);
     for (let i = 0; i + 1 < free.length; i += 2) {
       const a = free[i]!;
       const b = free[i + 1]!;
-      const sa = strength[a]!;
-      const sb = strength[b]!;
-      const pA = (sa * (1 - sb)) / (sa * (1 - sb) + sb * (1 - sa));
-      for (let game = 0; game < 7; game++) {
-        const roll = random();
-        const margin = 1 + Math.floor(random() * 5);
+      const pA = log5(form[a]!, form[b]!);
+      const expected = 7 * pA;
+      let raw = 0;
+      for (let game = 0; game < 7; game++) if (random() < pA) raw++;
+      const aWins = Math.max(0, Math.min(7, Math.round(expected + (raw - expected) * STEADY_LEAGUE.steadiness)));
+      const order = shuffle([0, 1, 2, 3, 4, 5, 6], random);
+      const margins = order.map(() => 1 + Math.floor(random() * 5));
+      for (let k = 0; k < 7; k++) {
+        const game = order[k]!;
         if (week * 7 + game >= days) continue;
-        if (roll < pA) record(a, b, margin);
-        else record(b, a, margin);
+        if (k < aWins) record(a, b, margins[k]!);
+        else record(b, a, margins[k]!);
       }
     }
   }
 
-  const order = (list: StandingsRow[]) =>
-    [...list].sort(
-      (x, y) =>
-        pct(y.wins, y.losses) - pct(x.wins, x.losses) ||
-        pct(y.divWins, y.divLosses) - pct(x.divWins, x.divLosses) ||
-        pct(y.conferenceWins, y.conferenceLosses) - pct(x.conferenceWins, x.conferenceLosses) ||
-        y.runDiff - x.runDiff ||
-        x.team - y.team,
-    );
+  if (playoffs && days >= (RACE_MARKS_FROM_SERIES - 1) * 7) markRace(rows, alignment, gamesPerTeam);
+
   const withGamesBack = (list: StandingsRow[]) => {
     const leader = list[0]!;
     return list.map((r) => ({ ...r, gamesBack: (leader.wins - r.wins + (r.losses - leader.losses)) / 2 }));
   };
-  const divisions = alignment.divisions.map((teams) => withGamesBack(order(teams.map((t) => rows[t]!))));
-  const conferences = [0, 1].map((lg) => withGamesBack(order(rows.filter((r) => alignment.conferenceOf(r.team) === lg))));
-  const league = withGamesBack(order(rows));
+  const divisions = alignment.divisions.map((teams) => withGamesBack(orderRows(teams.map((t) => rows[t]!))));
+  const conferences = [0, 1].map((lg) => withGamesBack(orderRows(rows.filter((r) => alignment.conferenceOf(r.team) === lg))));
+  const league = withGamesBack(orderRows(rows));
 
-  const playerDone = games.filter((g) => g.seriesNumber >= 1 && g.seriesNumber <= schedule.length).length >= GAMES_PER_TEAM;
-  const complete = days >= GAMES_PER_TEAM && playerDone;
+  const playerDone = regular.length >= gamesPerTeam;
+  const complete = days >= gamesPerTeam && playerDone;
   const titles = complete
     ? {
         division: divisions[alignment.divisionOf(YOU)]![0]!.team === YOU,
@@ -533,5 +678,33 @@ export function seasonStandings(leagueSeed: number, seasonNumber: number, games:
         league: league[0]!.team === YOU,
       }
     : null;
-  return { alignment, divisions, conferences, league, complete, titles };
+  return { alignment, divisions, conferences, league, complete, titles, gamesPerTeam };
+}
+
+/**
+ * Marks each team's race, counting wins only and ignoring that teams still play each
+ * other, so a mark is never wrong (it can come a little late). A team "could catch" T if
+ * it can still reach T's wins; it's "surely ahead" if it already has more than T can reach.
+ *
+ * Four teams per conference get in: the three division winners and the best of the rest.
+ * T misses only if it doesn't win its division and some non-winner finishes ahead of it,
+ * which needs two teams ahead of it in one division (one of them wins it, the other
+ * doesn't) and, if that's not T's own, one ahead of it in T's division too.
+ */
+function markRace(rows: StandingsRow[], alignment: SeasonAlignment, gamesPerTeam: number): void {
+  const maxWins = (r: StandingsRow) => r.wins + Math.max(0, gamesPerTeam - r.wins - r.losses);
+  for (const t of rows) {
+    const conference = alignment.conferenceOf(t.team);
+    const division = alignment.divisionOf(t.team);
+    const rivals = rows.filter((r) => r.team !== t.team && alignment.conferenceOf(r.team) === conference);
+    const divisionsOf = [0, 1, 2].map((i) => conference * 3 + i);
+    const catchers = (d: number) => rivals.filter((r) => alignment.divisionOf(r.team) === d && maxWins(r) >= t.wins).length;
+    const ahead = (d: number) => rivals.filter((r) => alignment.divisionOf(r.team) === d && r.wins > maxWins(t)).length;
+    const otherDivisions = divisionsOf.filter((d) => d !== division);
+
+    if (rivals.every((r) => maxWins(r) < t.wins)) t.mark = 'z';
+    else if (catchers(division) === 0) t.mark = 'y';
+    else if (catchers(division) === 1 && otherDivisions.every((d) => catchers(d) < 2)) t.mark = 'x';
+    else if (ahead(division) >= 1 && divisionsOf.some((d) => ahead(d) >= 2)) t.mark = 'e';
+  }
 }
