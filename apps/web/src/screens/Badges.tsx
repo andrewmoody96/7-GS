@@ -204,6 +204,18 @@ const STAT_LABELS: Record<AchievementMetric, string> = {
   winningSeasons: 'Winning seasons',
   goalsReached: 'Season goals reached',
   perfectSeasons: 'Perfect seasons',
+  huntSeasons: 'In the race into the last week',
+  playoffTrips: 'Playoff trips',
+  postseasonWins: 'Playoff games won',
+  finishingStrong: 'Strong finishes after being out',
+  divisionTitles: 'Division titles',
+  topSeeds: 'Top Seeds',
+  playoffSeriesWon: 'Playoff series won',
+  brinkComebacks: 'Playoff series won from 1–3 down',
+  conferenceChamps: 'Conference championships',
+  leagueChamps: 'League championships',
+  perfectPostseasons: 'Perfect postseasons',
+  completeSeasons: 'Complete seasons',
 };
 
 const WIN: SimDay = { kind: 'game', result: 'W' };

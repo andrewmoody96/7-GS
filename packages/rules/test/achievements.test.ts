@@ -206,4 +206,78 @@ describe('stats from history', () => {
     });
     expect(s).toMatchObject({ goalsReached: 2, winningSeasons: 1, perfectSeasons: 1 });
   });
+
+  it('counts playoff series and games, but not Exhibition', () => {
+    const week = (n: number, results: ('W' | 'L')[]) => results.map((r, i) => game(n * 7 + i, r));
+    // A semifinal won from 1–3 down, a conference final lost, then an Exhibition week.
+    const semi = week(0, ['W', 'L', 'L', 'L', 'W', 'W', 'W']);
+    const final = week(1, ['L', 'W', 'L', 'L', 'L', 'W', 'W']);
+    const exhibition = week(2, ['W', 'W', 'W', 'W', 'W', 'W', 'W']);
+    const s = achievementStatsFromHistory({
+      ...base,
+      games: [...semi, ...final, ...exhibition],
+      series: [
+        { id: 's0', startDate: day(0), result: 'won', wins: 4, ironMan: true, playoff: true },
+        { id: 's1', startDate: day(7), result: 'lost', wins: 3, ironMan: true, playoff: true },
+        { id: 's2', startDate: day(14), result: 'won', wins: 7, ironMan: true },
+      ],
+    });
+    expect(s).toMatchObject({ playoffSeriesWon: 1, brinkComebacks: 1, postseasonWins: 7, seriesWon: 2, sweeps: 1 });
+  });
+
+  it('counts titles (1.x seasons too) and a season’s playoff run', () => {
+    const playoffs = (p: Partial<NonNullable<AchievementHistory['seasons'][number]['playoffs']>> = {}) => ({
+      inHunt: true,
+      qualified: true,
+      conferenceChampion: false,
+      leagueChampion: false,
+      playoffWins: 0,
+      afterOut: null,
+      ...p,
+    });
+    const season = { wins: 40, losses: 23, winGoal: null, finished: true, seriesWon: 6, seriesLost: 3 };
+    const s = achievementStatsFromHistory({
+      ...base,
+      seasons: [
+        // A 1.x season: its conference title is a Top Seed.
+        { ...season, titles: { division: true, topSeed: true, bestRecord: false } },
+        // Champions with the best record, every playoff game won.
+        { ...season, titles: { division: true, topSeed: true, bestRecord: true }, playoffs: playoffs({ conferenceChampion: true, leagueChampion: true, playoffWins: 21 }) },
+        // Missed the playoffs, then finished 5–2 from elimination.
+        { ...season, titles: { division: false, topSeed: false, bestRecord: false }, playoffs: playoffs({ qualified: false, afterOut: { wins: 5, losses: 2 } }) },
+        // Out of the race early: 4–2 isn't 7 games.
+        { ...season, playoffs: playoffs({ inHunt: false, qualified: false, afterOut: { wins: 4, losses: 2 } }) },
+      ],
+    });
+    expect(s).toMatchObject({
+      divisionTitles: 2,
+      topSeeds: 2,
+      huntSeasons: 2,
+      playoffTrips: 1,
+      conferenceChamps: 1,
+      leagueChamps: 1,
+      perfectPostseasons: 1,
+      completeSeasons: 1,
+      finishingStrong: 1,
+    });
+  });
+
+  it('waits for the season to finish before Finishing Strong', () => {
+    const s = achievementStatsFromHistory({
+      ...base,
+      seasons: [
+        {
+          wins: 30,
+          losses: 33,
+          winGoal: null,
+          finished: false,
+          seriesWon: 4,
+          seriesLost: 5,
+          playoffs: { inHunt: false, qualified: false, conferenceChampion: false, leagueChampion: false, playoffWins: 0, afterOut: { wins: 9, losses: 3 } },
+        },
+      ],
+    });
+    expect(s.finishingStrong).toBe(0);
+  });
 });
+

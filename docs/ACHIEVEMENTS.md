@@ -96,14 +96,19 @@ badges above don't change: season badges still count all 12 weeks.
 | Regular | 🎟️ **Punched Your Ticket** | Make the playoffs. |
 | Regular | ✌️ **Postseason W** | Win a playoff game. |
 | Regular | 🏁 **Finishing Strong** | Win more games than you lose after you're out of the playoff race (at least 7 games). |
-| All-Star | 🚩 **Division Champs** | Win a division title. |
+| All-Star | 🎖️ **Division Champs** | Win a division title. |
 | All-Star | 🔝 **Top Seed** | Finish with the best record in your conference. |
 | All-Star | ⏭️ **Advancing** | Win a playoff series. |
 | MVP | 🥈 **Conference Champs** | Win a Conference Championship Series. |
-| MVP | 🏆 **League Champs** | Win the League Championship. |
+| MVP | 💍 **League Champs** | Win the League Championship. |
 | MVP | 🧗 **Back from the Brink** | Win a playoff series after trailing 1–3. |
 | Hall of Fame | 💫 **Perfect Postseason** | Win all 21 playoff games in a season. |
-| Hall of Fame | 👑 **Complete Season** | Best Record and League Champs in the same season. |
+| Hall of Fame | 🏔️ **Complete Season** | Best Record and League Champs in the same season. |
+
+Icons: League Champs is a ring and Complete Season a summit, because 🏆 and 👑 already
+belong to Series Winner and Perfect Season; Division Champs is a medal because 🚩 is the
+coach's challenge in basketball and hockey. Titles count every season, 1.x ones included
+(a 1.x conference title is a Top Seed).
 
 League Champs is MVP, not Hall of Fame: it's three series wins in a row, about as hard as
 Unstoppable. Hall of Fame is for what takes more than one great month. Names get the usual

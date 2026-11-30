@@ -538,6 +538,19 @@ export const AchievementStats = z.object({
   winningSeasons: Count,
   goalsReached: Count,
   perfectSeasons: Count,
+  // Postseason (2.0). Defaults keep an older server's answer valid.
+  huntSeasons: Count.default(0),
+  playoffTrips: Count.default(0),
+  postseasonWins: Count.default(0),
+  finishingStrong: Count.default(0),
+  divisionTitles: Count.default(0),
+  topSeeds: Count.default(0),
+  playoffSeriesWon: Count.default(0),
+  brinkComebacks: Count.default(0),
+  conferenceChamps: Count.default(0),
+  leagueChamps: Count.default(0),
+  perfectPostseasons: Count.default(0),
+  completeSeasons: Count.default(0),
 });
 
 export const Achievements = z.object({ stats: AchievementStats });
