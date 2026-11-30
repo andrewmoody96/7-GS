@@ -31,11 +31,22 @@ series. Twelve postseason badges in every tier, Finishing Strong among them.
 - **Scoreboard Watching and Back-to-Back badges.**
 - **Secret badges:** Rematch, Seesaw, Buzzer Beater, Leap Day, Perfectly Average. Full plan:
 [GAME_DESIGN §8a](GAME_DESIGN.md#8a-playoffs-planned-for-20).
+- **Task reminders at a set time.** Give a task a time ("Workout, 6:30 a.m.") and get a
+  notification then, but only on days it's in the lineup and only while it isn't checked
+  off, so rest days and finished tasks stay quiet. Built on the existing reminders (Web Push
+  and email). Still to decide: one time for every day or a time per weekday, a daily cap,
+  and how it sits with the evening reminder.
 
 ## Later (ideas)
 
 - **Passkey sign-in**, so no code is needed on a device you've used before.
 - **More sports** for themes.
+- **Location reminders** ("when I get to the gym"). A web app can't watch your location
+  while it's closed, on iOS or Android, so this needs a native App Store / Play Store app
+  (for example the current app wrapped with Capacitor): a developer account, store review
+  and a location privacy policy. Worth it only if the app goes commercial. A smaller step
+  first: a link to each task, plus a guide to using it in an iPhone Shortcuts "when I
+  arrive" automation (iPhone only, set up by hand).
 
 ## Not planned
 
