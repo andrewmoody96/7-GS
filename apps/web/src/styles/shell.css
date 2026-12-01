@@ -1543,6 +1543,26 @@
   font-weight: 700;
 }
 
+/* The tiebreakers under every team: records against its division and conference. */
+.standings__split {
+  margin-top: 1px;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A record never breaks mid-number; a long pair wraps at the dot. */
+.standings__split > span {
+  white-space: nowrap;
+}
+
+.standings__key {
+  margin: 10px 0 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
 .standings__mark {
   flex: none;
   display: inline-grid;
@@ -1552,6 +1572,12 @@
   border-radius: 6px;
   font-size: 0.6rem;
   font-weight: 800;
+}
+
+/* Three letters ("WFW") fit the square too. */
+.standings__mark--long {
+  font-size: 0.5rem;
+  letter-spacing: -0.04em;
 }
 
 .standings__mark--you {

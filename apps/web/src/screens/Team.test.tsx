@@ -119,7 +119,7 @@ describe('What’s changed', () => {
   it('shows three tiles: this version, the one before, and everything since the last major release', () => {
     renderAt('/team/settings/changes', 'baseball');
     const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(titles).toEqual(['v1.4.1-beta', 'v1.3.7-beta', 'Since the last major release']);
+    expect(titles).toEqual(['v1.4.2-beta', 'v1.3.7-beta', 'Since the last major release']);
     expect(screen.getByText('Current version')).toBeInTheDocument();
     expect(screen.getByText('Previous version')).toBeInTheDocument();
     expect(screen.getByText('Since v0.11.2026_beta')).toBeInTheDocument();
@@ -147,6 +147,9 @@ describe('Standings', () => {
       expect(town.length).toBeGreaterThan(0);
       expect(nick.length).toBeGreaterThan(0);
     }
+    // Under every team, its division and conference records: the tiebreakers.
+    for (const n of names) expect(n.querySelector('.standings__split')?.textContent).toMatch(/^Div \d+–\d+ · Conf \d+–\d+$/);
+    expect(screen.getByText(/^Ties go to the better division record/)).toBeInTheDocument();
     // GB reads to one decimal.
     expect([...view.container.querySelectorAll('td:last-child')].some((td) => /^\d+\.\d$/.test(td.textContent ?? ''))).toBe(true);
   });

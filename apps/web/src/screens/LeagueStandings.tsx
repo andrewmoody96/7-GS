@@ -5,6 +5,7 @@
 
 import type { StandingsDto, StandingsRowDto } from '@7gs/contracts';
 import { OPPONENT_TOWNS, opponentAbbreviation } from '@7gs/rules';
+import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCurrentSeasonQuery, useStandingsQuery } from '../app/queries';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
@@ -19,16 +20,25 @@ function ordinal(n: number): string {
 
 function TeamMark({ row }: { row: StandingsRowDto }) {
   if (!row.colors) return <span className="standings__mark standings__mark--you" aria-hidden="true">★</span>;
+  const letters = opponentAbbreviation(row.name);
   return (
-    <span className="standings__mark" aria-hidden="true" style={{ background: row.colors[0], color: row.colors[1] }}>
-      {opponentAbbreviation(row.name)}
+    <span
+      className={`standings__mark${letters.length > 2 ? ' standings__mark--long' : ''}`}
+      aria-hidden="true"
+      style={{ background: row.colors[0], color: row.colors[1] }}
+    >
+      {letters}
     </span>
   );
 }
 
+/** "6–3": a record as standings print it. */
+const record = (wins: number, losses: number) => `${wins}–${losses}`;
+
 /**
  * A team as standings show it: the town small above, the nickname bold below ("Walla Walla /
- * Wafflers"). Your own team splits at its first space; a one-word name is just the bold line.
+ * Wafflers"), then its division and conference records, the tiebreakers. Your own team
+ * splits at its first space; a one-word name is just the bold line.
  */
 function TeamName({ row }: { row: StandingsRowDto }) {
   const town = row.you ? null : (OPPONENT_TOWNS.find((t) => row.name.startsWith(`${t} `)) ?? null);
@@ -38,11 +48,14 @@ function TeamName({ row }: { row: StandingsRowDto }) {
     <span className="standings__name">
       {top ? <span className="standings__town">{top}</span> : null}
       <span className="standings__nick">{bottom}</span>
+      <span className="standings__split">
+        <span>Div {record(row.divWins, row.divLosses)}</span> · <span>Conf {record(row.conferenceWins, row.conferenceLosses)}</span>
+      </span>
     </span>
   );
 }
 
-function Table({ title, rows, note }: { title: string; rows: StandingsRowDto[]; note?: string }) {
+function Table({ title, rows, note, children }: { title: string; rows: StandingsRowDto[]; note?: string; children?: ReactNode }) {
   return (
     <section className="card standings" aria-label={title}>
       <header className="standings__head">
@@ -86,6 +99,7 @@ function Table({ title, rows, note }: { title: string; rows: StandingsRowDto[]; 
           ))}
         </tbody>
       </table>
+      {children}
     </section>
   );
 }
@@ -148,18 +162,34 @@ function ViewSwitch({ view, onView }: { view: View; onView: (v: View) => void })
   );
 }
 
+/** Under the table on show: what the Div and Conf records are for. */
+const TIEBREAKERS = 'Ties go to the better division record, then conference record, then run differential.';
+
 /** One table at a time: yours open, the rest folded away underneath. */
 function StandingsView({ s, view }: { s: StandingsDto; view: View }) {
   const ordered = [...s.conferences].sort((a, b) => Number(b.yours) - Number(a.yours));
   const mine = ordered[0]!;
+  const key = <p className="standings__key">{TIEBREAKERS}</p>;
   if (view === 'league') {
-    return <Table title="League" note="Best record takes the title" rows={s.league} />;
+    return (
+      <Table title="League" note="Best record takes the title" rows={s.league}>
+        {key}
+      </Table>
+    );
   }
   if (view === 'conference') {
-    return <Table title={mine.name} rows={mine.rows} />;
+    return (
+      <Table title={mine.name} rows={mine.rows}>
+        {key}
+      </Table>
+    );
   }
   const division = mine.divisions.find((d) => d.yours)!;
-  return <Table title={`${mine.abbreviation} ${division.name}`} note="Your division" rows={division.rows} />;
+  return (
+    <Table title={`${mine.abbreviation} ${division.name}`} note="Your division" rows={division.rows}>
+      {key}
+    </Table>
+  );
 }
 
 /** The tables you didn't pick for this view: every other division, or the other conference. */
@@ -226,8 +256,7 @@ export function StandingsScreen() {
         <ViewSwitch view={view} onView={showView} />
         <p className="fine">
           Your league is split into two conferences of three divisions, dealt again every {vocab.term.season.toLowerCase()}. The best
-          record when it ends takes each title: division, conference and league. Ties go to the better record in the division, then in the conference, then run
-          differential.
+          record when it ends takes each title: division, conference and league.
         </p>
       </>
     );
