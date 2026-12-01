@@ -3,6 +3,7 @@ import {
   CONFERENCE_ABBREVIATIONS,
   CONFERENCE_NAMES,
   generateLeague,
+  leagueRounds,
   LEAGUE_SIZE,
   leagueSeedFor,
   scheduledOpponent,
@@ -84,6 +85,39 @@ describe('the schedule', () => {
   });
 });
 
+describe('the whole league’s schedule', () => {
+  it('gives every team the player’s rules: 4 division rivals once each, then 8 more, never twice', () => {
+    for (const seed of seeds) {
+      for (let season = 1; season <= 4; season++) {
+        const rounds = leagueRounds(seed, season)!;
+        expect(rounds).toHaveLength(SERIES_PER_SEASON);
+        const a = seasonAlignment(seed, season);
+        const schedule = seasonSchedule(seed, season);
+        const opponents = Array.from({ length: 30 }, () => [] as number[]);
+        rounds.forEach((partner, week) => {
+          expect(partner[YOU]).toBe(schedule[week]!.slot);
+          partner.forEach((p, t) => {
+            expect(partner[p]).toBe(t);
+            opponents[t]!.push(p);
+          });
+        });
+        const twoAndSix = [0, 0];
+        opponents.forEach((list, t) => {
+          expect(new Set(list).size).toBe(SERIES_PER_SEASON);
+          const division = list.filter((o) => a.divisionOf(o) === a.divisionOf(t)).length;
+          const other = list.filter((o) => a.conferenceOf(o) !== a.conferenceOf(t)).length;
+          expect(division).toBe(4);
+          expect([2, 3]).toContain(other);
+          if (other === 2) twoAndSix[a.conferenceOf(t)]!++;
+        });
+        // A 15-team conference can't give everyone 3 games against the other: one team gets 2.
+        expect(twoAndSix).toEqual([1, 1]);
+        expect(leagueRounds(seed, season)).toEqual(rounds);
+      }
+    }
+  });
+});
+
 describe('standings', () => {
   const allGames = (result: (i: number) => 'W' | 'L' | null): StandingsGame[] =>
     Array.from({ length: 84 }, (_, i) => ({ seriesNumber: Math.floor(i / 7) + 1, gameNumber: (i % 7) + 1, result: result(i), margin: result(i) === 'W' ? 2 : -2 }));
@@ -95,6 +129,8 @@ describe('standings', () => {
     const all = s.conferences.flat();
     expect(all).toHaveLength(30);
     for (const r of all) expect(r.wins + r.losses).toBe(84);
+    // Every team's division games are its 4 series against its rivals: 28 games.
+    for (const r of all) expect(r.divWins + r.divLosses).toBe(28);
     const me = all.find((r) => r.team === YOU)!;
     expect(me).toMatchObject({ wins: 56, losses: 28 });
     expect(all.reduce((n, r) => n + r.wins, 0)).toBe(all.reduce((n, r) => n + r.losses, 0));

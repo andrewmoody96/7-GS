@@ -49,7 +49,7 @@ function TeamName({ row }: { row: StandingsRowDto }) {
       {top ? <span className="standings__town">{top}</span> : null}
       <span className="standings__nick">{bottom}</span>
       <span className="standings__split">
-        <span>Div {record(row.divWins, row.divLosses)}</span> · <span>Conf {record(row.conferenceWins, row.conferenceLosses)}</span>
+        Div {record(row.divWins, row.divLosses)} · Conf {record(row.conferenceWins, row.conferenceLosses)}
       </span>
     </span>
   );

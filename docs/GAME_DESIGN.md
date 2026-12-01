@@ -502,9 +502,14 @@ Baseball's rule for a game stopped partway through: it isn't a loss; it resumes 
   Never the same team two weeks running. A Head Start week faces an irregular team that
   isn't on the season's schedule.
 - **Standings** (rules `seasonStandings`): every team plays 84 games. Your games count as
-  you played them; the other teams play each other every week, each game drawn from a
-  strength every team gets for the season (a few run hot). A day's games count once it's
-  gone final.
+  you played them. The other teams play a schedule by the same rules as yours (rules
+  `leagueRounds`, since 1.4.2): each of its 4 division rivals once, then 5 from the rest of
+  its conference and 3 from the other, never the same team twice. A conference has 15
+  teams, so the 5-and-3 split can't work for all of them: one team per conference plays 6
+  and 2. Each game is drawn from a strength every team gets for the season (a few run hot).
+  A day's games count once it's gone final.
+- **Standings show the tiebreakers:** every team's division and conference record sits
+  under its name (since 1.4.2).
 - **Titles, no playoffs:** the best record in your division when the season ends is the
   division title; the best record in your conference is the conference title; the best
   record across the whole league (all 30 teams) is the league title. Ties:

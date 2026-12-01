@@ -56,7 +56,14 @@ export const RELEASES: readonly ReleaseNote[] = [
     added: ['Start your next season when you’re ready. Seasons no longer start on their own.'],
     improved: ['Standings show one table at a time, starting with your division. Tap your place up top to switch.'],
     patches: [
-      { version: '1.4.2-beta', fixed: ['Standings show each team’s division and conference records, the tiebreakers.', 'Three-letter team badges fit in standings.'] },
+      {
+        version: '1.4.2-beta',
+        fixed: [
+          'Every team in your league now plays a schedule by your rules: its division rivals once each, then its conference and the other. Other teams’ records were recalculated; yours didn’t change.',
+          'Standings show each team’s division and conference records, the tiebreakers.',
+          'Three-letter team badges fit in standings.',
+        ],
+      },
       { version: '1.4.1-beta', fixed: ['Finishing the setup no longer sends you through it a second time.'] },
     ],
   },
