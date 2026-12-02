@@ -62,6 +62,7 @@ export const RELEASES: readonly ReleaseNote[] = [
           'Every team in your league now plays a schedule by your rules: its division rivals once each, then its conference and the other. Other teams’ records were recalculated; yours didn’t change.',
           'Standings show each team’s division and conference records, the tiebreakers.',
           'Three-letter team badges fit in standings.',
+          'Clearer wording for the bench and subs.',
         ],
       },
       { version: '1.4.1-beta', fixed: ['Finishing the setup no longer sends you through it a second time.'] },
