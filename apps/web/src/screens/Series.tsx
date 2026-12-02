@@ -1,9 +1,9 @@
-import type { GameSummaryDto, SeriesDto } from '@7gs/contracts';
+import type { GameSummaryDto, SeriesDto, StandingsDto } from '@7gs/contracts';
 import { compareDates, localDateOf } from '@7gs/rules';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useNow, useTimeZone } from '../app/hooks';
-import { useCurrentSeriesQuery, useMeQuery, useSeriesQuery } from '../app/queries';
+import { useCurrentSeriesQuery, useMeQuery, useSeasonsQuery, useSeriesQuery, useStandingsQuery } from '../app/queries';
 import { OpponentBadge, TeamBadge } from '../components/Badges';
 import { BoxScoreSheet } from '../components/BoxScoreSheet';
 import { Chyron } from '../components/Chyron';
@@ -16,6 +16,7 @@ import { Tile } from '../components/Tile';
 import { formatDate, formatMonthDay, formatRange, weekdayShort } from '../lib/format';
 import { situationKeys, statusOfSeries } from '../lib/game';
 import { vocab } from '../vocab';
+import { ordinal } from './LeagueStandings';
 
 function nextGameLine(series: SeriesDto, today: string): string {
   const upcoming = series.games
@@ -161,6 +162,7 @@ export function SeriesView({ series: s, back }: { series: SeriesDto; back?: Reac
         {status.comeback ? <p className="notice notice--win">Comeback series: won after trailing.</p> : null}
         {s.ironMan ? <p className="notice notice--win">{vocab.terms.ironMan}: every game as scheduled, 5+ wins. Bonus Rainout earned.</p> : null}
       </section>
+      <ScoutingReport series={s} />
       </div>
       </div>
 
@@ -182,5 +184,78 @@ export function SeriesView({ series: s, back }: { series: SeriesDto; back?: Reac
       {rallyGame ? <RallySheet game={rallyGame} open onClose={() => setRallyGame(null)} timeZone={timeZone} /> : null}
       {rainoutGame ? <RainoutSheet game={rainoutGame} open onClose={() => setRainoutGame(null)} /> : null}
     </div>
+  );
+}
+
+/** Where the opponent sits in the season's standings, and which of your records the series counts toward. */
+export function scoutOpponent(standings: StandingsDto, name: string) {
+  for (const conference of standings.conferences) {
+    for (const division of conference.divisions) {
+      const index = division.rows.findIndex((r) => !r.you && r.name === name);
+      if (index < 0) continue;
+      const row = division.rows[index]!;
+      const rival = division.rows.some((r) => r.you) ? 'division' : conference.yours ? 'conference' : 'other';
+      return { row, place: index + 1, where: `${conference.abbreviation} ${division.name}`, rival } as const;
+    }
+  }
+  return null;
+}
+
+const COUNTS_TOWARD = {
+  division: 'Division rival: this series counts toward your division, conference and league records.',
+  conference: 'Conference rival: this series counts toward your conference and league records.',
+  other: 'Other conference: this series counts toward your league record only.',
+} as const;
+
+/** The other team's season so far: record, place and splits. */
+function ScoutingReport({ series: s }: { series: SeriesDto }) {
+  const seasons = useSeasonsQuery();
+  const seasonId = seasons.data?.find((x) => x.number === s.seasonNumber)?.id ?? null;
+  const standings = useStandingsQuery(seasonId);
+  const scout = standings.data ? scoutOpponent(standings.data, s.opponent.name) : null;
+  if (!scout) return null;
+  const { row } = scout;
+  return (
+    <section className="card scout" aria-labelledby="scout-title">
+      <header className="scout__head">
+        <OpponentBadge opponent={s.opponent} size={36} />
+        <div>
+          <p className="scout__kicker">Scouting report</p>
+          <h2 id="scout-title" className="scout__title">
+            {s.opponent.name}
+          </h2>
+        </div>
+      </header>
+      <dl className="scout__grid">
+        <div className="scout__cell">
+          <dt>Their record</dt>
+          <dd>
+            {row.wins}–{row.losses}
+          </dd>
+        </div>
+        <div className="scout__cell">
+          <dt>Their place</dt>
+          <dd>
+            {ordinal(scout.place)}
+            <small>{row.gamesBack === 0 ? 'Leading' : `${row.gamesBack.toFixed(1)} GB`}</small>
+          </dd>
+        </div>
+        <div className="scout__cell">
+          <dt>Their division</dt>
+          <dd>
+            {row.divWins}–{row.divLosses}
+          </dd>
+        </div>
+        <div className="scout__cell">
+          <dt>Their conference</dt>
+          <dd>
+            {row.conferenceWins}–{row.conferenceLosses}
+          </dd>
+        </div>
+      </dl>
+      <p className="scout__line">
+        They play in the {scout.where}. {COUNTS_TOWARD[scout.rival]}
+      </p>
+    </section>
   );
 }

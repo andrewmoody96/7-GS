@@ -65,6 +65,7 @@ export const RELEASES: readonly ReleaseNote[] = [
           'Clearer wording for the bench and subs.',
           'On an iPad in landscape or a computer: a side bar and two columns, with your lineup on the left of Today.',
           'Your division at a glance on the Team page.',
+          'A scouting report on the other team on the Series page.',
           'Team names are never cut off, and the series score shows both teams’ full names.',
         ],
       },

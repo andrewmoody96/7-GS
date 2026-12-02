@@ -12,7 +12,7 @@ import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { formatWinPct } from '../lib/format';
 import { vocab } from '../vocab';
 
-function ordinal(n: number): string {
+export function ordinal(n: number): string {
   const tens = n % 100;
   const suffix = tens >= 11 && tens <= 13 ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th';
   return `${n}${suffix}`;

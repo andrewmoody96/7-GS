@@ -1938,6 +1938,86 @@
   white-space: nowrap;
 }
 
+/* ── Series: a scouting report on the other team ──────────────────────────── */
+
+.scout {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.scout__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.scout__head .badge {
+  flex: none;
+}
+
+.scout__kicker {
+  margin: 0;
+  font: 700 0.68rem/1.2 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.scout__title {
+  margin: 0;
+  font: 700 1.05rem/1.15 var(--font-display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+
+.scout__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.scout__cell {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.scout__cell dt {
+  font: 700 0.6rem/1.2 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.scout__cell dd {
+  margin: 2px 0 0;
+  font: 700 1.15rem/1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.scout__cell small {
+  display: block;
+  font: 600 0.7rem/1.2 var(--font-body);
+  color: var(--text-muted);
+}
+
+.scout__line {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* A phone fits the four as two rows of two. */
+@media (max-width: 480px) {
+  .scout__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ── Team: your division under the record ────────────────────────────────── */
 
 .divcard {
@@ -2130,6 +2210,11 @@
 
   /* The right column stays in view, in the middle of the screen, while the left one
      scrolls: the same on Today, Team and Series. */
+  /* Series: the week sits in the middle beside the game log, not stuck at the top. */
+  .split--series .split__a {
+    align-self: center;
+  }
+
   .split__b {
     position: sticky;
     top: calc(var(--safe-top) + 72px);

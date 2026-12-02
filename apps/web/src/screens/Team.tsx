@@ -28,7 +28,7 @@ import { formatRange, formatTimeOfDay, formatWinPct, signed } from '../lib/forma
 import type { CareerDto, SeasonDto, SeriesSummaryDto } from '@7gs/contracts';
 import { vocab } from '../vocab';
 import { Clubhouse, GoalCard, Pace, seasonStatItems, seasonStatusLabel, seasonTotals, StatGrid, Standings, type StatItem } from './Season';
-import { TeamMark } from './LeagueStandings';
+import { ordinal, TeamMark } from './LeagueStandings';
 import { WeekCardView } from './WeekCard';
 import { TeamBadge } from '../components/Badges';
 import { ReleaseNoteView } from '../components/WhatsNew';
@@ -243,8 +243,6 @@ function titleStats(c: CareerDto | undefined): StatItem[] {
   ];
 }
 
-const ORDINAL = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
-
 /** "Wichita Falls Whenevers" → "Whenevers". */
 function nickname(name: string): string {
   const town = opponentTown(name);
@@ -270,7 +268,7 @@ function DivisionCard({ seasonId }: { seasonId: string }) {
   const where = `${conference.abbreviation} ${division.name}`;
   const place = division.rows.findIndex((r) => r.you) + 1;
   return (
-    <Link to="/team/standings" className="card divcard" aria-label={`${ORDINAL(place)} in the ${where}. Full standings`}>
+    <Link to="/team/standings" className="card divcard" aria-label={`${ordinal(place)} in the ${where}. Full standings`}>
       <span className="divcard__head">
         <strong className="divcard__title">{where}</strong>
         <span className="divcard__more">

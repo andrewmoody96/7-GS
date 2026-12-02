@@ -524,9 +524,16 @@ Baseball's rule for a game stopped partway through: it isn't a loss; it resumes 
 **Wide screens** (1024 px and up: iPad landscape, computers): the tabs move to a side bar,
 and Today, Series and Team split into two columns. Today puts the lineup on the left, in
 the middle of the screen and in easy reach however the iPad is held, with the scoreboard
-beside it; Series puts the week beside the game log; Team puts the team, record, division
+beside it; Series puts the week beside the game log; the right column stays in view and
+centred on the screen. Team puts the team, record, division
 and pace beside the stats and links. Phones and iPad portrait keep one column. A team
 name is never shortened ("Cornland Co…"): it wraps instead.
+
+**Scouting report** (Series, every screen size): the other team's season so far, read from
+the standings: their record, place in their division and games back, and their division
+and conference records. A line says where they play and which of your records the series
+counts toward (division rival: division, conference and league; conference rival:
+conference and league; other conference: league only).
 
 1. **Today**: scoreboard (runs vs. threshold), lineup with one-tap check-offs,
    must-hit indicators. Shows both games on a doubleheader day.
