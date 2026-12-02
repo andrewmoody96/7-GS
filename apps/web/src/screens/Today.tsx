@@ -302,7 +302,7 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
 
   return (
     <div className="split split--today">
-      <div className="split__b split__sticky">
+      <div className="split__b">
         {top}
         <Scoreboard game={game} opponent={series?.opponent ?? null} teamName={teamName} status={status} ev={ev} note={note} />
         <Projection ev={ev} game={game} />

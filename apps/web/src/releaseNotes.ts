@@ -59,7 +59,7 @@ export const RELEASES: readonly ReleaseNote[] = [
       {
         version: '1.4.2-beta',
         fixed: [
-          'Every team in your league now plays a schedule by your rules: its division rivals once each, then its conference and the other. Other teams’ records were recalculated; yours didn’t change.',
+          'Tiebreaker bug fixes: every team now plays a schedule by your rules, so other teams’ records were recalculated. Yours didn’t change.',
           'Standings show each team’s division and conference records, the tiebreakers.',
           'Three-letter team badges fit in standings.',
           'Clearer wording for the bench and subs.',

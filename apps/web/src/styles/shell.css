@@ -2128,14 +2128,9 @@
     grid-row: 1;
   }
 
-  /* The right column sits in the middle, beside the left one, not stuck at the top. */
+  /* The right column stays in view, in the middle of the screen, while the left one
+     scrolls: the same on Today, Team and Series. */
   .split__b {
-    align-self: center;
-  }
-
-  /* Today: the scoreboard stays in view, in the middle of the screen, while the lineup
-     scrolls. */
-  .split__sticky {
     position: sticky;
     top: calc(var(--safe-top) + 72px);
     align-self: start;
