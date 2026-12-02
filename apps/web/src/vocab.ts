@@ -382,7 +382,7 @@ export const baseball: Vocab = {
     openingBlurb: 'Opening Week: plan it now. Nothing counts until Opening Day.',
     lockedTitle: 'Week in progress — add only',
     lockedBlurb:
-      'This week has started. You can still add tasks to today or any later day, but you can’t remove tasks or lower runs to win. A task you add is a must-hit (a pinch hitter), and that day’s runs to win goes up by its runs. For an optional extra, add it to the bench instead.',
+      'This week has started. You can still add tasks to today or any later day, but you can’t remove tasks or lower runs to win. A task you add is a must-hit (a pinch hitter), and that day’s runs to win goes up by its runs. Not sure about it? Add it to the bench instead: it only scores if you sub it in.',
     planningTitle: 'Planning',
     planningBlurb: (firstPitch) =>
       `Anything goes until the week’s first pitch${firstPitch ? ` (${firstPitch})` : ''}: add or remove tasks, reorder, set must-hits (runs to win follows the lineup), and place one-offs on a day.`,
@@ -396,7 +396,7 @@ export const baseball: Vocab = {
     makeMustHit: 'Make must-hit',
     title: 'Add a task to this day',
     explainer:
-      'The week has started, so a task you add now comes in as a pinch hitter: it’s a must-hit, and runs to win goes up by exactly its runs. Your cushion stays the same. For an optional extra, add it to the bench instead.',
+      'The week has started, so a task you add now comes in as a pinch hitter: it’s a must-hit, and runs to win goes up by exactly its runs. Your cushion stays the same. Not sure about it? Add it to the bench instead: it only scores if you sub it in.',
     raise: (runs) => `+${runs} pinch hit`,
     thresholdLine: (threshold, raise) => `Runs to win ${threshold}${raise > 0 ? ` · +${raise} pinch hit` : ''}`,
     confirm: 'Add to lineup',
@@ -654,7 +654,7 @@ export const basketball: Vocab = overlay(baseball, {
   carryoverNote: 'Still to do · carries to next game',
   week: {
     lockedBlurb:
-      'This week has started. You can still add tasks to today or any later day, but you can’t remove tasks or lower buckets to win. A task you add is a must-make (your sixth man), and that day’s buckets to win goes up by its buckets. For an optional extra, add it to the bench instead.',
+      'This week has started. You can still add tasks to today or any later day, but you can’t remove tasks or lower buckets to win. A task you add is a must-make (your sixth man), and that day’s buckets to win goes up by its buckets. Not sure about it? Add it to the bench instead: it only scores if you sub it in.',
     planningBlurb: (tipOff) =>
       `Anything goes until the week’s first tip-off${tipOff ? ` (${tipOff})` : ''}: add or remove tasks, reorder, set must-makes (buckets to win follows the lineup), and place one-offs on a day.`,
     oneOffHint: 'One-offs retire once done. A missed one-off must-make moves to the next game day off the bench.',
@@ -662,7 +662,7 @@ export const basketball: Vocab = overlay(baseball, {
   pinchHit: {
     makeMustHit: 'Make must-make',
     explainer:
-      'The week has started, so a task you add now comes off the bench as your sixth man: it’s a must-make, and buckets to win goes up by exactly its buckets. Your cushion stays the same. For an optional extra, add it to the bench instead.',
+      'The week has started, so a task you add now comes off the bench as your sixth man: it’s a must-make, and buckets to win goes up by exactly its buckets. Your cushion stays the same. Not sure about it? Add it to the bench instead: it only scores if you sub it in.',
     raise: (n) => `+${n} sixth man`,
     thresholdLine: (threshold, raise) => `Buckets to win ${threshold}${raise > 0 ? ` · +${raise} sixth man` : ''}`,
     done: (name, threshold) => `${name} comes in as your sixth man. Buckets to win is ${threshold}.`,
@@ -816,7 +816,7 @@ export const hockey: Vocab = overlay(baseball, {
   },
   week: {
     lockedBlurb:
-      'This week has started. You can still add tasks to today or any later day, but you can’t remove tasks or lower shots to win. A task you add is a must-score (an extra skater), and that day’s shots to win goes up by its shots. For an optional extra, add it to the bench instead.',
+      'This week has started. You can still add tasks to today or any later day, but you can’t remove tasks or lower shots to win. A task you add is a must-score (an extra skater), and that day’s shots to win goes up by its shots. Not sure about it? Add it to the bench instead: it only scores if you sub it in.',
     planningBlurb: (puckDrop) =>
       `Anything goes until the week’s first puck drop${puckDrop ? ` (${puckDrop})` : ''}: add or remove tasks, reorder, set must-scores (shots to win follows the lineup), and place one-offs on a day.`,
     oneOffHint: 'One-offs retire once done. A missed one-off must-score moves to the next game day as an extra skater.',
@@ -824,7 +824,7 @@ export const hockey: Vocab = overlay(baseball, {
   pinchHit: {
     makeMustHit: 'Make must-score',
     explainer:
-      'The week has started, so a task you add now comes over the boards as an extra skater: it’s a must-score, and shots to win goes up by exactly its shots. Your cushion stays the same. For an optional extra, add it to the bench instead.',
+      'The week has started, so a task you add now comes over the boards as an extra skater: it’s a must-score, and shots to win goes up by exactly its shots. Your cushion stays the same. Not sure about it? Add it to the bench instead: it only scores if you sub it in.',
     raise: (n) => `+${n} extra skater`,
     thresholdLine: (threshold, raise) => `Shots to win ${threshold}${raise > 0 ? ` · +${raise} extra skater` : ''}`,
     done: (name, threshold) => `${name} comes over the boards as an extra skater. Shots to win is ${threshold}.`,

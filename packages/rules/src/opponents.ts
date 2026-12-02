@@ -175,9 +175,9 @@ export function generateOpponent(seed: number, played: Iterable<string> = []): O
 // five-team divisions, like MLB, and every team plays 84 games. The player's 12 series:
 // their 4 division rivals, 5 teams from the rest of their conference and 3 from the other
 // conference (MLB's balanced schedule, scaled), choosing teams they haven't faced in longest
-// first. The other teams play each other every week too, their
-// results drawn from a strength each team gets for the season, so the standings are a
-// real race. No playoffs: titles go to the best regular-season record.
+// first. The other teams play a schedule by the same rules (leagueRounds), their results
+// drawn from a strength each team gets for the season, so the standings are a real race.
+// No playoffs: titles go to the best regular-season record.
 
 /** Teams in a player's league besides them. */
 export const LEAGUE_SIZE = 29;
@@ -381,6 +381,113 @@ export function scheduledOpponent(leagueSeed: number, seasonNumber: number, seri
   return { slot, tier: 'irregular' };
 }
 
+// ── The whole league's schedule ─────────────────────────────────────────────
+
+const roundsCache = new Map<string, number[][] | null>();
+
+/**
+ * Every team's opponent, week by week, for a season: `rounds[week][team]` is who `team`
+ * plays that week. Every team follows the player's rules (GAME_DESIGN §8): its 4 division
+ * rivals once each, 5 teams from the rest of its conference and 3 from the other
+ * conference, never the same team twice, and the player's own schedule exactly as drawn.
+ *
+ * One team in each conference plays 6 and 2 instead of 5 and 3. A conference has 15 teams,
+ * so every week an odd number of them play the other conference; over 12 weeks that adds
+ * up to an even number of games, and 15 × 3 is odd. Division games stay exact for everyone.
+ * Built a week at a time with a little backtracking, from a seed, so it's the same every
+ * time; null only if no schedule is found (the standings then fall back to random pairs).
+ */
+export function leagueRounds(leagueSeed: number, seasonNumber: number): number[][] | null {
+  const key = `${leagueSeed}:${seasonNumber}`;
+  if (roundsCache.has(key)) return roundsCache.get(key)!;
+  const schedule = seasonSchedule(leagueSeed, seasonNumber);
+  const align = seasonAlignment(leagueSeed, seasonNumber);
+  const quota = [SCHEDULE_TIERS.division, SCHEDULE_TIERS.regular, SCHEDULE_TIERS.irregular];
+  const tierOf = (a: number, b: number) =>
+    align.divisionOf(a) === align.divisionOf(b) ? 0 : align.conferenceOf(a) === align.conferenceOf(b) ? 1 : 2;
+  let found: number[][] | null = null;
+  for (let attempt = 0; attempt < 40 && found === null; attempt++) {
+    const random = mulberry32(hashSeed(`${leagueSeed}:rounds:${seasonNumber}:${attempt}`));
+    // The one team per conference (never the player) that plays one more conference game.
+    const quotas = Array.from({ length: TEAM_COUNT }, () => [...quota]);
+    for (const conference of [0, 1]) {
+      const teams = Array.from({ length: LEAGUE_SIZE }, (_, t) => t).filter((t) => align.conferenceOf(t) === conference);
+      const odd = teams[Math.floor(random() * teams.length)]!;
+      quotas[odd]![1]! += 1;
+      quotas[odd]![2]! -= 1;
+    }
+    found = drawRounds(random, schedule, quotas, tierOf);
+  }
+  if (roundsCache.size > 500) roundsCache.clear();
+  roundsCache.set(key, found);
+  return found;
+}
+
+function drawRounds(
+  random: () => number,
+  schedule: readonly ScheduledOpponent[],
+  quotas: readonly (readonly number[])[],
+  tierOf: (a: number, b: number) => number,
+): number[][] | null {
+  const need = quotas.map((q) => [...q]);
+  const met = new Set<number>();
+  const pairKey = (a: number, b: number) => (a < b ? a * TEAM_COUNT + b : b * TEAM_COUNT + a);
+  const allowed = (a: number, b: number) => {
+    const tier = tierOf(a, b);
+    return !met.has(pairKey(a, b)) && need[a]![tier]! > 0 && need[b]![tier]! > 0;
+  };
+  const pair = (partner: number[], a: number, b: number, on: boolean) => {
+    const tier = tierOf(a, b);
+    need[a]![tier]! += on ? -1 : 1;
+    need[b]![tier]! += on ? -1 : 1;
+    if (on) met.add(pairKey(a, b));
+    else met.delete(pairKey(a, b));
+    partner[a] = on ? b : -1;
+    partner[b] = on ? a : -1;
+  };
+  const rounds: number[][] = [];
+  for (let week = 0; week < schedule.length; week++) {
+    const partner = new Array<number>(TEAM_COUNT).fill(-1);
+    const opponent = schedule[week]!.slot;
+    if (!allowed(YOU, opponent)) return null;
+    pair(partner, YOU, opponent, true);
+    let budget = 600;
+    // Pair the most constrained team first, with the partner whose shared need is greatest.
+    const solve = (free: number[]): boolean => {
+      if (free.length === 0) return true;
+      if (--budget < 0) return false;
+      let team = -1;
+      let options: number[] | null = null;
+      for (const t of free) {
+        const opts = free.filter((u) => u !== t && allowed(t, u));
+        if (options === null || opts.length < options.length) {
+          team = t;
+          options = opts;
+          if (opts.length === 0) return false;
+        }
+      }
+      // Division games first when they're due: a five-team division can only fit two of
+      // its games into a week, so they can't all be left to the end.
+      const left = schedule.length - week;
+      const urgency = (u: number) => {
+        const tier = tierOf(team, u);
+        return ((need[team]![tier]! + need[u]![tier]!) / left) * (tier === 0 ? 3 : 1);
+      };
+      const ordered = shuffle(options!, random).sort((x, y) => urgency(y) - urgency(x));
+      for (const u of ordered) {
+        pair(partner, team, u, true);
+        if (solve(free.filter((t) => t !== team && t !== u))) return true;
+        pair(partner, team, u, false);
+      }
+      return false;
+    };
+    const free = Array.from({ length: TEAM_COUNT }, (_, t) => t).filter((t) => t !== YOU && t !== opponent);
+    if (!solve(free)) return null;
+    rounds.push(partner);
+  }
+  return rounds;
+}
+
 // ── Standings ───────────────────────────────────────────────────────────────
 
 /** One of the player's games, as standings count it. */
@@ -482,15 +589,23 @@ export function seasonStandings(leagueSeed: number, seasonNumber: number, games:
     else record(opponent, YOU, Math.max(1, -g.margin));
   }
 
-  // Everyone else, a week at a time: paired at random, seven games each.
+  // Everyone else, a week at a time: seven games against the week's opponent.
   const days = Math.max(0, Math.min(GAMES_PER_TEAM, daysSettled));
+  const rounds = leagueRounds(leagueSeed, seasonNumber);
   for (let week = 0; week < schedule.length; week++) {
     const random = mulberry32(hashSeed(`${leagueSeed}:week:${seasonNumber}:${week}`));
     const busy = new Set([YOU, schedule[week]!.slot]);
-    const free = shuffle(
-      Array.from({ length: TEAM_COUNT }, (_, i) => i).filter((t) => !busy.has(t)),
-      random,
-    );
+    // Each team plays the opponent the league schedule gives it (random pairs only if no
+    // schedule could be drawn).
+    const partner = rounds?.[week];
+    const free = partner
+      ? Array.from({ length: TEAM_COUNT }, (_, i) => i)
+          .filter((t) => !busy.has(t) && partner[t]! > t)
+          .flatMap((t) => [t, partner[t]!])
+      : shuffle(
+          Array.from({ length: TEAM_COUNT }, (_, i) => i).filter((t) => !busy.has(t)),
+          random,
+        );
     for (let i = 0; i + 1 < free.length; i += 2) {
       const a = free[i]!;
       const b = free[i + 1]!;

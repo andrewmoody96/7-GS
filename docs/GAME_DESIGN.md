@@ -502,9 +502,14 @@ Baseball's rule for a game stopped partway through: it isn't a loss; it resumes 
   Never the same team two weeks running. A Head Start week faces an irregular team that
   isn't on the season's schedule.
 - **Standings** (rules `seasonStandings`): every team plays 84 games. Your games count as
-  you played them; the other teams play each other every week, each game drawn from a
-  strength every team gets for the season (a few run hot). A day's games count once it's
-  gone final.
+  you played them. The other teams play a schedule by the same rules as yours (rules
+  `leagueRounds`, since 1.4.2): each of its 4 division rivals once, then 5 from the rest of
+  its conference and 3 from the other, never the same team twice. A conference has 15
+  teams, so the 5-and-3 split can't work for all of them: one team per conference plays 6
+  and 2. Each game is drawn from a strength every team gets for the season (a few run hot).
+  A day's games count once it's gone final.
+- **Standings show the tiebreakers:** every team's division and conference record sits
+  under its name (since 1.4.2).
 - **Titles, no playoffs:** the best record in your division when the season ends is the
   division title; the best record in your conference is the conference title; the best
   record across the whole league (all 30 teams) is the league title. Ties:
@@ -516,11 +521,25 @@ Baseball's rule for a game stopped partway through: it isn't a loss; it resumes 
 
 ## 9. Core screens (PWA)
 
+**Wide screens** (1024 px and up: iPad landscape, computers): the tabs move to a side bar,
+and Today, Series and Team split into two columns. Today puts the lineup on the left, in
+the middle of the screen and in easy reach however the iPad is held, with the scoreboard
+beside it; Series puts the week beside the game log; the right column stays in view and
+centred on the screen. Team puts the team, record, division
+and pace beside the stats and links. Phones and iPad portrait keep one column. A team
+name is never shortened ("Cornland Co…"): it wraps instead.
+
+**Scouting report** (Series, every screen size): the other team's season so far, read from
+the standings: their record, place in their division and games back, and their division
+and conference records. A line says where they play and which of your records the series
+counts toward (division rival: division, conference and league; conference rival:
+conference and league; other conference: league only).
+
 1. **Today**: scoreboard (runs vs. threshold), lineup with one-tap check-offs,
    must-hit indicators. Shows both games on a doubleheader day.
 2. **Series**: 7-game strip, series score, broadcast-style status chyron.
-3. **Team**: the season at a glance (record, stats, pace and win goal, Rally Caps and
-   Rainouts), then three buttons: **Management** (**Coaching** in basketball and hockey),
+3. **Team**: the season at a glance (record, your division's five teams with W–L and
+   games back, stats, pace and win goal, Rally Caps and Rainouts), then three buttons: **Management** (**Coaching** in basketball and hockey),
    **Team History** and **Settings** (name, sport, look, reminders, account). Management
    is its own page with **This Week** (the weekly lineup card; changes are for that day
    only), **Default Lineups** (weekday starters, which every new week copies when it
