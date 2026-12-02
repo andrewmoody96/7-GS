@@ -18,7 +18,7 @@ function ordinal(n: number): string {
   return `${n}${suffix}`;
 }
 
-function TeamMark({ row }: { row: StandingsRowDto }) {
+export function TeamMark({ row }: { row: StandingsRowDto }) {
   if (!row.colors) return <span className="standings__mark standings__mark--you" aria-hidden="true">★</span>;
   const letters = opponentAbbreviation(row.name);
   return (

@@ -1,5 +1,5 @@
 import type { GameSummaryDto, SeriesDto } from '@7gs/contracts';
-import { compareDates, localDateOf, opponentAbbreviation } from '@7gs/rules';
+import { compareDates, localDateOf } from '@7gs/rules';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useNow, useTimeZone } from '../app/hooks';
@@ -81,11 +81,13 @@ export function SeriesView({ series: s, back }: { series: SeriesDto; back?: Reac
   const status = statusOfSeries(s);
   const tags = situationKeys(status);
   const teamName = me.data?.displayName ?? vocab.terms.you;
-  const abbr = opponentAbbreviation(s.opponent.name);
 
   return (
-    <div className="screen screen--series" data-situation={tags[0] ?? 'normal'}>
+    <div className="screen screen--series screen--wide" data-situation={tags[0] ?? 'normal'}>
       {back}
+      {/* A wide screen puts the week on the left and the game log beside it. */}
+      <div className="split split--series">
+      <div className="split__a">
       <header className="matchup">
         <div className="matchup__badges" aria-hidden="true">
           <TeamBadge name={teamName} size={52} />
@@ -111,7 +113,7 @@ export function SeriesView({ series: s, back }: { series: SeriesDto; back?: Reac
         </span>
         <div className="series-score__side">
           <Tile value={status.losses} size="l" />
-          <span className="series-score__name">{abbr}</span>
+          <span className="series-score__name">{s.opponent.name}</span>
         </div>
         <p className="sr-only">
           {teamName} {status.wins}, {s.opponent.name} {status.losses}
@@ -119,7 +121,9 @@ export function SeriesView({ series: s, back }: { series: SeriesDto; back?: Reac
       </section>
 
       <SeriesStrip series={s} today={today} onSelect={setBoxGame} />
+      </div>
 
+      <div className="split__b">
       <section className="card" aria-labelledby="gamelog-title">
         <header className="card__head">
           <h2 id="gamelog-title" className="card__title">
@@ -157,6 +161,8 @@ export function SeriesView({ series: s, back }: { series: SeriesDto; back?: Reac
         {status.comeback ? <p className="notice notice--win">Comeback series: won after trailing.</p> : null}
         {s.ironMan ? <p className="notice notice--win">{vocab.terms.ironMan}: every game as scheduled, 5+ wins. Bonus Rainout earned.</p> : null}
       </section>
+      </div>
+      </div>
 
       <BoxScoreSheet
         game={boxGame}

@@ -1,6 +1,6 @@
 import type { GameDto, GameSummaryDto, SeriesDto, TodayDto } from '@7gs/contracts';
 import { addDays, diffDays, startOfWeek, weekday, type CalendarPosition, type GameEvaluation, type LocalDate } from '@7gs/rules';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi } from '../app/context';
 import { useTasksModal } from '../app/tasksModal';
@@ -68,9 +68,10 @@ export function TodayScreen() {
   const games = data.games;
   const game = games.find((g) => g.id === selectedId) ?? games[0];
 
-  return (
-    <div className="screen screen--today">
-      <h1 className="sr-only">{vocab.tabs.today}</h1>
+  // The banner, headline and last night sit with the scoreboard: above the lineup on a
+  // phone, beside it on a wide screen.
+  const top = (
+    <>
       <PlayoffsBanner />
       <TodayChyron data={data} />
       <LastNight series={data.series} date={data.date} timeZone={timeZone} />
@@ -101,19 +102,27 @@ export function TodayScreen() {
           })}
         </div>
       ) : null}
+    </>
+  );
+
+  return (
+    <div className={`screen screen--today${game ? ' screen--wide' : ''}`}>
+      <h1 className="sr-only">{vocab.tabs.today}</h1>
       {game ? (
-        <div role={games.length > 1 ? 'tabpanel' : undefined} id={`panel-${game.id}`} aria-labelledby={games.length > 1 ? `tab-${game.id}` : undefined}>
-          <GameCard
-            key={game.id}
-            game={game}
-            series={data.series}
-            teamName={teamName}
-            timeZone={timeZone}
-            doubleheader={games.length > 1}
-          />
-        </div>
+        <GameCard
+          key={game.id}
+          game={game}
+          series={data.series}
+          teamName={teamName}
+          timeZone={timeZone}
+          doubleheader={games.length > 1}
+          top={top}
+        />
       ) : (
-        <EmptyState title={vocab.emptyStates.noGamesToday} />
+        <>
+          {top}
+          <EmptyState title={vocab.emptyStates.noGamesToday} />
+        </>
       )}
     </div>
   );
@@ -226,9 +235,16 @@ interface GameCardProps {
   teamName: string;
   timeZone: string;
   doubleheader: boolean;
+  /** What sits above the scoreboard: the banner, headline, last night and doubleheader tabs. */
+  top: ReactNode;
 }
 
-function GameCard({ game, series, teamName, timeZone, doubleheader }: GameCardProps) {
+/**
+ * Today's game. On a phone it's one column: the scoreboard, then the lineup. On a wide
+ * screen (iPad landscape, a computer) the lineup takes the left column, in the middle of
+ * the screen and in easy reach however the iPad is held, with the scoreboard beside it.
+ */
+function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameCardProps) {
   const api = useApi();
   const now = useNow();
   const final = game.status === 'final';
@@ -285,119 +301,128 @@ function GameCard({ game, series, teamName, timeZone, doubleheader }: GameCardPr
   };
 
   return (
-    <article className="game" aria-label={`${vocab.gameLabel(game.gameNumber)}: ${game.starterName}`}>
-      <Scoreboard game={game} opponent={series?.opponent ?? null} teamName={teamName} status={status} ev={ev} note={note} />
-      <Projection ev={ev} game={game} />
+    <div className="split split--today">
+      <div className="split__b split__sticky">
+        {top}
+        <Scoreboard game={game} opponent={series?.opponent ?? null} teamName={teamName} status={status} ev={ev} note={note} />
+        <Projection ev={ev} game={game} />
+      </div>
+      <article
+        className="game split__a"
+        aria-label={`${vocab.gameLabel(game.gameNumber)}: ${game.starterName}`}
+        {...(doubleheader ? { role: 'tabpanel', id: `panel-${game.id}`, 'aria-labelledby': `tab-${game.id}` } : {})}
+      >
 
-      {!final && !locked && !editing ? (
-        <section className="callout callout--pregame" aria-label={vocab.lock.pregame}>
-          <p className="callout__title">
-            <span className="tag tag--pregame">{vocab.lock.pregame}</span>
-            {game.lockTime ? vocab.lock.firstPitchAt(formatTimeOfDay(game.lockTime)) : vocab.lock.firstPitchOnCheckoff}
+        {!final && !locked && !editing ? (
+          <section className="callout callout--pregame" aria-label={vocab.lock.pregame}>
+            <p className="callout__title">
+              <span className="tag tag--pregame">{vocab.lock.pregame}</span>
+              {game.lockTime ? vocab.lock.firstPitchAt(formatTimeOfDay(game.lockTime)) : vocab.lock.firstPitchOnCheckoff}
+            </p>
+            <p className="callout__hint">
+              {additionsOnly ? 'The week has started: you can add tasks, not remove them. ' : ''}
+              {vocab.lock.firstCheckoffLocks}
+            </p>
+            <div className="callout__actions">
+              {game.editPolicy === 'free' ? (
+                <button type="button" className="btn" onClick={() => setEditing(true)}>
+                  <IconEdit /> Edit lineup
+                </button>
+              ) : null}
+              {!game.postponed && !game.suspended ? (
+                <button type="button" className="btn" onClick={() => setRainoutOpen(true)}>
+                  <IconRain /> {vocab.term.postponed}
+                </button>
+              ) : null}
+              <button type="button" className="btn btn--primary" onClick={() => lockGame.mutate(game.id)} disabled={lockGame.isPending}>
+                {vocab.lock.lockNow}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {!final && locked ? (
+          <p className="lockbar">
+            <IconLock width={18} height={18} />
+            <span>
+              {vocab.lock.locked} · {vocab.term.lockedAt}{' '}
+              {game.lockedAt ? formatTime(game.lockedAt, timeZone) : game.lockTime ? formatTimeOfDay(game.lockTime) : ''}
+            </span>
           </p>
-          <p className="callout__hint">
-            {additionsOnly ? 'The week has started: you can add tasks, not remove them. ' : ''}
-            {vocab.lock.firstCheckoffLocks}
-          </p>
-          <div className="callout__actions">
-            {game.editPolicy === 'free' ? (
-              <button type="button" className="btn" onClick={() => setEditing(true)}>
-                <IconEdit /> Edit lineup
+        ) : null}
+
+        {!final && !editing ? (
+          <div className="gameactions">
+            {additionsOnly ? (
+              <button type="button" className="btn" onClick={() => setPinchOpen(true)}>
+                <IconPlus width={18} height={18} /> {vocab.pinchHit.action}
               </button>
             ) : null}
-            {!game.postponed && !game.suspended ? (
-              <button type="button" className="btn" onClick={() => setRainoutOpen(true)}>
-                <IconRain /> {vocab.term.postponed}
-              </button>
-            ) : null}
-            <button type="button" className="btn btn--primary" onClick={() => lockGame.mutate(game.id)} disabled={lockGame.isPending}>
-              {vocab.lock.lockNow}
+            <button type="button" className="btn btn--quiet" onClick={() => setSuspendOpen(true)}>
+              <IconPause width={18} height={18} /> {vocab.suspension.action}
             </button>
           </div>
-        </section>
-      ) : null}
+        ) : null}
 
-      {!final && locked ? (
-        <p className="lockbar">
-          <IconLock width={18} height={18} />
-          <span>
-            {vocab.lock.locked} · {vocab.term.lockedAt}{' '}
-            {game.lockedAt ? formatTime(game.lockedAt, timeZone) : game.lockTime ? formatTimeOfDay(game.lockTime) : ''}
-          </span>
-        </p>
-      ) : null}
-
-      {!final && !editing ? (
-        <div className="gameactions">
-          {additionsOnly ? (
-            <button type="button" className="btn" onClick={() => setPinchOpen(true)}>
-              <IconPlus width={18} height={18} /> {vocab.pinchHit.action}
-            </button>
-          ) : null}
-          <button type="button" className="btn btn--quiet" onClick={() => setSuspendOpen(true)}>
-            <IconPause width={18} height={18} /> {vocab.suspension.action}
-          </button>
-        </div>
-      ) : null}
-
-      {editing ? (
-        <LineupEditor
-          game={game}
-          tasks={tasks.data ?? []}
-          saving={patchLineup.isPending}
-          onSave={save}
-          onCancel={() => setEditing(false)}
-        />
-      ) : (
-        <section className="card" aria-labelledby={`lineup-${game.id}`}>
-          <header className="card__head">
-            <h2 id={`lineup-${game.id}`} className="card__title">
-              {vocab.terms.lineup}
-            </h2>
-            <p className="card__sub">{final ? vocab.term.final : vocab.flavor.lineupOrder}</p>
-            {raise > 0 ? (
-              <p className="raiseline">
-                <IconStar width={14} height={14} />
-                {vocab.pinchHit.thresholdLine(game.threshold, raise)}
-              </p>
-            ) : null}
-          </header>
-          <Lineup
+        {editing ? (
+          <LineupEditor
             game={game}
-            final={final}
-            oneOffIds={oneOffIds}
-            leavingIds={leavingIds}
-            onEditTask={tasksModal.edit}
-            onToggle={(entry, done) => {
-              buzz();
-              entryAction.mutate({
-                kind: done ? 'complete' : 'uncomplete',
-                gameId: game.id,
-                entryId: entry.id,
-                clientAt: api.now().toISOString(),
-              });
-            }}
-            onPartial={(entry, partial) =>
-              entryAction.mutate({ kind: 'partial', gameId: game.id, entryId: entry.id, clientAt: api.now().toISOString(), partial })
-            }
+            tasks={tasks.data ?? []}
+            saving={patchLineup.isPending}
+            onSave={save}
+            onCancel={() => setEditing(false)}
           />
-          <IlHolds holds={game.ilHolds} />
-        </section>
-      )}
+        ) : (
+          <section className="card" aria-labelledby={`lineup-${game.id}`}>
+            <header className="card__head">
+              <h2 id={`lineup-${game.id}`} className="card__title">
+                {vocab.terms.lineup}
+              </h2>
+              <p className="card__sub">{final ? vocab.term.final : vocab.flavor.lineupOrder}</p>
+              {raise > 0 ? (
+                <p className="raiseline">
+                  <IconStar width={14} height={14} />
+                  {vocab.pinchHit.thresholdLine(game.threshold, raise)}
+                </p>
+              ) : null}
+            </header>
+            <Lineup
+              game={game}
+              final={final}
+              oneOffIds={oneOffIds}
+              leavingIds={leavingIds}
+              onEditTask={tasksModal.edit}
+              onToggle={(entry, done) => {
+                buzz();
+                entryAction.mutate({
+                  kind: done ? 'complete' : 'uncomplete',
+                  gameId: game.id,
+                  entryId: entry.id,
+                  clientAt: api.now().toISOString(),
+                });
+              }}
+              onPartial={(entry, partial) =>
+                entryAction.mutate({ kind: 'partial', gameId: game.id, entryId: entry.id, clientAt: api.now().toISOString(), partial })
+              }
+            />
+            <IlHolds holds={game.ilHolds} />
+          </section>
+        )}
 
-      {!editing ? <Bench game={game} locked={locked} final={final} /> : null}
-      <SubsLog game={game} timeZone={timeZone} />
+        {!editing ? <Bench game={game} locked={locked} final={final} /> : null}
+        <SubsLog game={game} timeZone={timeZone} />
 
-      <RainoutSheet game={game} open={rainoutOpen} onClose={() => setRainoutOpen(false)} />
-      {additionsOnly ? <PinchHitSheet game={game} open={pinchOpen} onClose={() => setPinchOpen(false)} /> : null}
-      {!final ? <SuspendSheet game={game} open={suspendOpen} onClose={() => setSuspendOpen(false)} timeZone={timeZone} /> : null}
-      <Jumbotron
-        open={celebrate}
-        headline={vocab.jumbotron.inHand}
-        detail={`${gameScore({ id: game.id, runs: ev.runs, threshold: game.threshold, result: null, entries: game.entries })} · ${vocab.jumbotron.finalAtMidnight}`}
-        onClose={() => setCelebrate(false)}
-      />
-    </article>
+        <RainoutSheet game={game} open={rainoutOpen} onClose={() => setRainoutOpen(false)} />
+        {additionsOnly ? <PinchHitSheet game={game} open={pinchOpen} onClose={() => setPinchOpen(false)} /> : null}
+        {!final ? <SuspendSheet game={game} open={suspendOpen} onClose={() => setSuspendOpen(false)} timeZone={timeZone} /> : null}
+        <Jumbotron
+          open={celebrate}
+          headline={vocab.jumbotron.inHand}
+          detail={`${gameScore({ id: game.id, runs: ev.runs, threshold: game.threshold, result: null, entries: game.entries })} · ${vocab.jumbotron.finalAtMidnight}`}
+          onClose={() => setCelebrate(false)}
+        />
+      </article>
+    </div>
   );
 }
 

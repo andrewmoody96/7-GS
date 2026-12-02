@@ -73,6 +73,15 @@ describe('Badges', () => {
     await waitFor(() => expect(link.closest('.stat')?.querySelector('dd')?.textContent).toBe(String(earned)));
     expect(await screen.findByRole('link', { name: /Standings|in the/ })).toHaveAttribute('href', '/team/standings');
   });
+
+  it('shows your division under the record: five teams, yours in full, opening the standings', async () => {
+    const { view } = renderAt('/team', 'baseball');
+    const card = await screen.findByRole('link', { name: /in the .*Full standings/ });
+    expect(card).toHaveAttribute('href', '/team/standings');
+    await waitFor(() => expect(view.container.querySelectorAll('.divcard__row')).toHaveLength(5));
+    const mine = view.container.querySelector('.divcard__row.is-you .divcard__name');
+    expect(mine?.textContent).toBe('Early Risers');
+  });
 });
 
 describe('Default Lineups grid', () => {

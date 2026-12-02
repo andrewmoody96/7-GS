@@ -521,11 +521,18 @@ Baseball's rule for a game stopped partway through: it isn't a loss; it resumes 
 
 ## 9. Core screens (PWA)
 
+**Wide screens** (1024 px and up: iPad landscape, computers): the tabs move to a side bar,
+and Today, Series and Team split into two columns. Today puts the lineup on the left, in
+the middle of the screen and in easy reach however the iPad is held, with the scoreboard
+beside it; Series puts the week beside the game log; Team puts the team, record, division
+and pace beside the stats and links. Phones and iPad portrait keep one column. A team
+name is never shortened ("Cornland Co…"): it wraps instead.
+
 1. **Today**: scoreboard (runs vs. threshold), lineup with one-tap check-offs,
    must-hit indicators. Shows both games on a doubleheader day.
 2. **Series**: 7-game strip, series score, broadcast-style status chyron.
-3. **Team**: the season at a glance (record, stats, pace and win goal, Rally Caps and
-   Rainouts), then three buttons: **Management** (**Coaching** in basketball and hockey),
+3. **Team**: the season at a glance (record, your division's five teams with W–L and
+   games back, stats, pace and win goal, Rally Caps and Rainouts), then three buttons: **Management** (**Coaching** in basketball and hockey),
    **Team History** and **Settings** (name, sport, look, reminders, account). Management
    is its own page with **This Week** (the weekly lineup card; changes are for that day
    only), **Default Lineups** (weekday starters, which every new week copies when it

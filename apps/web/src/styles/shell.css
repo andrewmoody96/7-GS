@@ -1937,3 +1937,209 @@
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* ── Team: your division under the record ────────────────────────────────── */
+
+.divcard {
+  display: grid;
+  gap: 6px;
+  margin-top: -6px;
+  padding: 12px 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.divcard__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.divcard__title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.divcard__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.divcard__rows {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.divcard__row {
+  display: grid;
+  grid-template-columns: 14px 24px minmax(0, 1fr) auto 2.6rem;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.divcard__row.is-you {
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+
+.divcard__place {
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+/* Never cut off: a long name wraps. */
+.divcard__name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.divcard__row.is-you .divcard__name {
+  font-weight: 800;
+}
+
+.divcard__gb {
+  text-align: right;
+  color: var(--text-muted);
+}
+
+/* ── Phones and iPad portrait: one column ─────────────────────────────────
+   A screen can be split into two columns (.split__a, .split__b) for wide screens; until
+   then the columns don't exist and their contents run as one column. The Team page puts
+   its parts back in their usual order. */
+
+.split,
+.split__a,
+.split__b {
+  display: contents;
+}
+
+.screen--team .teamhead { order: 1; }
+.screen--team .board--record { order: 2; }
+.screen--team .divcard,
+.screen--team .standingsline { order: 3; }
+.screen--team .statgrid { order: 4; }
+.screen--team .teamnav { order: 5; }
+.screen--team .pace { order: 6; }
+.screen--team .goal,
+.screen--team .state { order: 7; }
+
+/* ── Wide screens (iPad landscape, computers): side bar and two columns ──── */
+
+@media (min-width: 1024px) {
+  :root {
+    --rail: 96px;
+    --wide: 1120px;
+    /* No bar along the bottom: anything that sat above it sits at the bottom. */
+    --nav-h: 0px;
+  }
+
+  .app {
+    padding-left: var(--rail);
+  }
+
+  .tabbar {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+    width: var(--rail);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: calc(var(--safe-top) + 76px) 0 calc(var(--safe-bottom) + 16px);
+    border-top: 0;
+    border-right: 3px solid var(--panel);
+    box-shadow: 6px 0 20px rgb(0 0 0 / 0.18);
+  }
+
+  .tab {
+    min-height: 76px;
+  }
+
+  .tab.is-active::before {
+    top: 20%;
+    bottom: 20%;
+    left: 0;
+    right: auto;
+    width: 3px;
+    height: auto;
+    border-radius: 0 3px 3px 0;
+  }
+
+  .tab--add {
+    margin-top: 10px;
+  }
+
+  .tab__add {
+    margin-top: 0;
+  }
+
+  .app__main {
+    max-width: none;
+    padding-bottom: calc(var(--safe-bottom) + 32px);
+  }
+
+  /* Most screens keep the phone's column, centred; the split ones use the room. */
+  .screen {
+    width: 100%;
+    max-width: var(--col);
+    margin-inline: auto;
+  }
+
+  .screen--wide {
+    max-width: var(--wide);
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .split__a,
+  .split__b {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .split__a {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .split__b {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  /* The right column sits in the middle, beside the left one, not stuck at the top. */
+  .split__b {
+    align-self: center;
+  }
+
+  /* Today: the scoreboard stays in view, in the middle of the screen, while the lineup
+     scrolls. */
+  .split__sticky {
+    position: sticky;
+    top: calc(var(--safe-top) + 72px);
+    align-self: start;
+    align-content: center;
+    min-height: calc(100dvh - var(--safe-top) - 72px - 32px);
+  }
+}
