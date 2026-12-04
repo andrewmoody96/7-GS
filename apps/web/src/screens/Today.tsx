@@ -526,7 +526,7 @@ function SpringTraining({ position }: { position: Extract<CalendarPosition, { ph
         <Link to="/team/rotation" className="todo__item">
           <span>
             <strong>Build the {vocab.flavor.rotation.toLowerCase()}</strong>
-            <small>One {vocab.term.dayTemplate.toLowerCase()} per weekday: lineup, {vocab.term.required.toLowerCase()}s, runs to win.</small>
+            <small>One {vocab.term.dayTemplate.toLowerCase()} per weekday: lineup, {vocab.term.required.toLowerCase()}s, {vocab.terms.threshold.toLowerCase()}.</small>
           </span>
           <IconChevronRight />
         </Link>

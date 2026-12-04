@@ -318,6 +318,15 @@ export async function addPinchHit(
   return { game: await refreshScore(tx, row ?? (await reloadGame(tx, game.id))), outcome };
 }
 
+/**
+ * A day still being planned after its lineup changed (a task retired, or its runs edited):
+ * runs to win follows the lineup again, so doing every task always wins.
+ */
+export async function replan(tx: Db, game: GameRow): Promise<GameRow> {
+  const [row] = await tx.update(games).set({ threshold: await plannedThreshold(tx, game.id) }).where(eq(games.id, game.id)).returning();
+  return refreshScore(tx, row ?? game);
+}
+
 /** Runs to win for a day still being planned: from its lineup, IL-held spots included. */
 export async function plannedThreshold(tx: Db, gameId: string): Promise<number> {
   const entries = (await loadEntries(tx, [gameId])).filter((e) => e.role === 'lineup');

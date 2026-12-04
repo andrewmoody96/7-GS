@@ -209,6 +209,10 @@ but days already under way keep what they were planned with.
   through Sunday, marked **Leaving**, and still counts exactly as planned (a must-hit is
   still a must-hit). Until then **Undo delete** brings it back, rotation spots included.
   Past box scores always keep it.
+- **Days whose week hasn't started** follow their lineup: when a task leaves one or its
+  worth changes, runs to win is worked out again (rules `lineupThreshold`), so doing every
+  task always wins. (Before 1.4.2 it stayed where it was, which could leave a day out of
+  reach; migration 0020 repaired unfinished days.)
 - A task's name in any lineup opens its edit window.
 
 ### Recurring and one-off tasks

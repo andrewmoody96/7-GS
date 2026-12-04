@@ -1767,6 +1767,8 @@ export function updateTask(
     // Only days whose week hasn't started take the new runs.
     for (const game of planning) {
       for (const e of game.entries) if (e.taskId === task.id) e.points = task.points;
+      // Runs to win follows the planned lineup's runs.
+      if (game.snapshot) game.snapshot.threshold = plannedThreshold(game);
     }
   }
   return toTaskDto(world, task, now);
@@ -1786,6 +1788,8 @@ export function retireTask(world: UserWorld, taskId: string, now: Date): TaskDto
   for (const game of gamesByLock(world, now).planning) {
     game.entries = game.entries.filter((e) => e.taskId !== taskId);
     renumber(game);
+    // Still being planned, so runs to win follows the smaller lineup.
+    if (game.snapshot) game.snapshot.threshold = plannedThreshold(game);
   }
   return toTaskDto(world, task, now);
 }

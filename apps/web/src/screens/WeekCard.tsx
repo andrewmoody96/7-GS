@@ -293,7 +293,7 @@ function DayGame({ game, roster }: { game: GameDto; roster: TaskDto[] }) {
                 </span>
                 <span className="daylineup__runs">
                   {e.points}
-                  <span className="sr-only"> {e.points === 1 ? 'run' : 'runs'}</span>
+                  <span className="sr-only"> {vocab.runs(e.points).replace(/^\d+ /, '')}</span>
                   <span aria-hidden="true"> {vocab.terms.valueShort}</span>
                 </span>
                 {e.required || e.pinchHitAt || e.carriedOver || oneOffs.has(e.taskId) || leaving.has(e.taskId) ? (
