@@ -211,7 +211,7 @@ but days already under way keep what they were planned with.
   Past box scores always keep it.
 - **Days whose week hasn't started** follow their lineup: when a task leaves one or its
   worth changes, runs to win is worked out again (rules `lineupThreshold`), so doing every
-  task always wins. (Before 1.4.2 it stayed where it was, which could leave a day out of
+  task always wins. (Before 1.4.3 it stayed where it was, which could leave a day out of
   reach; migration 0020 repaired unfinished days.)
 - A task's name in any lineup opens its edit window.
 
@@ -511,7 +511,7 @@ Baseball's rule for a game stopped partway through: it isn't a loss; it resumes 
   its conference and 3 from the other, never the same team twice. A conference has 15
   teams, so the 5-and-3 split can't work for all of them: one team per conference plays 6
   and 2. Each game is drawn from a strength every team gets for the season (a few run hot).
-  A day's games count once it's gone final. A Head Start counts too (since 1.4.2): on each
+  A day's games count once it's gone final. A Head Start counts too (since 1.4.3): on each
   of its days every other team plays a make-up game against a team from the other
   conference, so every team has played as many games, your standings record matches your
   season record, and division and conference records are untouched.

@@ -9,7 +9,7 @@
 // - `id` only has to be new and stay the same.
 
 /** The version this build is. Bump with every release, fixes included. */
-export const APP_VERSION = '1.4.2-beta';
+export const APP_VERSION = '1.4.3-beta';
 
 /** How a version is shown in the app: "v1.1.0-beta". */
 export const versionLabel = (version: string) => `v${version}`;
@@ -57,14 +57,19 @@ export const RELEASES: readonly ReleaseNote[] = [
     improved: ['Standings show one table at a time, starting with your division. Tap your place up top to switch.'],
     patches: [
       {
+        version: '1.4.3-beta',
+        fixed: [
+          'A Head Start now counts in the standings, and every other team plays the same number of make-up games, so your record and the standings agree.',
+          'Deleting a task, or lowering its points, before the week starts no longer leaves a day you can’t win. Days already affected are fixed.',
+          'Basketball and hockey no longer say “runs to win” in a few places.',
+        ],
+      },
+      {
         version: '1.4.2-beta',
         fixed: [
           'Tiebreaker bug fixes: every team now plays a schedule by your rules, so other teams’ records were recalculated. Yours didn’t change.',
-          'A Head Start now counts in the standings, and every other team plays the same number of make-up games, so your record and the standings agree.',
           'Standings show each team’s division and conference records, the tiebreakers.',
-          'Deleting a task, or lowering its points, before the week starts no longer leaves a day you can’t win. Days already affected are fixed.',
           'Three-letter team badges fit in standings.',
-          'Basketball and hockey no longer say “runs to win” in a few places.',
           'Clearer wording for the bench and subs.',
           'On an iPad in landscape or a computer: a side bar and two columns, with your lineup on the left of Today.',
           'Your division at a glance on the Team page.',
