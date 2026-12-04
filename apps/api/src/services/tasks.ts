@@ -8,7 +8,7 @@ import { games, lineupEntries, taskDefinitions, type GameRow, type TaskRow, type
 import { conflict, notFound } from '../errors';
 import { uuidv7 } from '../ids';
 import { toTaskDto, type LockedAppearance } from './dto';
-import { compactPositions, isDayOver, refreshScore } from './lineups';
+import { compactPositions, isDayOver, refreshScore, replan } from './lineups';
 import { dropHoldsForTask, recordHolds, restoreHolds } from './ilHolds';
 import { ensureToday } from './today';
 import { seriesGames } from './standings';
@@ -152,7 +152,8 @@ export async function updateTask(tx: Db, user: UserRow, taskId: string, patch: T
     };
     await setFor(planning, { taskName: row.name, points: row.points });
     if (patch.name !== undefined) await setFor(locked, { taskName: row.name });
-    if (patch.points !== undefined) for (const game of planning) await refreshScore(tx, game);
+    // A planned day's runs to win follows its lineup's runs.
+    if (patch.points !== undefined) for (const game of planning) await replan(tx, game);
   }
   return taskView(tx, user, row, now);
 }
@@ -166,7 +167,8 @@ async function removeFromOpenLineups(tx: Db, games: readonly GameRow[], taskId: 
       .returning({ id: lineupEntries.id });
     if (removed.length === 0) continue;
     await compactPositions(tx, game.id);
-    await refreshScore(tx, game);
+    // Still being planned, so runs to win follows the smaller lineup.
+    await replan(tx, game);
   }
 }
 
