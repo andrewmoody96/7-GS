@@ -986,7 +986,7 @@ export function toSeasonDto(world: UserWorld, season: SeasonRow, now: Date): Sea
 
 function computeStandings(world: UserWorld, season: SeasonRow, now: Date): SeasonStandings {
   const games: StandingsGame[] = world.series
-    .filter((s) => s.seasonNumber === season.number && s.number >= 1 && s.number <= SERIES_PER_SEASON)
+    .filter((s) => s.seasonNumber === season.number && s.number >= 0 && s.number <= SERIES_PER_SEASON)
     .flatMap((s) =>
       gamesOfSeries(world, s.id)
         .filter((g) => g.status === 'final')
@@ -996,11 +996,13 @@ function computeStandings(world: UserWorld, season: SeasonRow, now: Date): Seaso
           return { seriesNumber: s.number, gameNumber: g.gameNumber, result, margin: line.us - line.them };
         }),
     );
-  // The demo settles a day once it's over, counted from Opening Day (a Head Start's days
-  // aren't in the standings).
+  // The demo settles a day once it's over: the season's days from Opening Day, and a Head
+  // Start's before it (the other teams play make-up games then).
+  const today = todayOf(world, now);
   const openingDay = addDays(season.playEndDate, -(SERIES_PER_SEASON * 7 - 1));
-  const settled = Math.max(0, Math.min(SERIES_PER_SEASON * 7, diffLocalDays(todayOf(world, now), openingDay)));
-  return seasonStandings(leagueSeedFor(world.user.id), season.number, games, settled);
+  const settled = Math.max(0, Math.min(SERIES_PER_SEASON * 7, diffLocalDays(today, openingDay)));
+  const headStart = Math.max(0, Math.min(diffLocalDays(openingDay, season.startDate), diffLocalDays(today, season.startDate)));
+  return seasonStandings(leagueSeedFor(world.user.id), season.number, games, settled, headStart);
 }
 
 export function standings(world: UserWorld, seasonId: string, now: Date): StandingsDto {

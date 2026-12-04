@@ -150,6 +150,28 @@ describe('standings', () => {
     }
   });
 
+  it('counts a Head Start, with make-up games for everyone else against the other conference', () => {
+    const seed = seeds[3]!;
+    // Five Head Start games (Wednesday to Sunday, 5–0), then Series 1 Monday to Wednesday (2–1).
+    const headStart: StandingsGame[] = [3, 4, 5, 6, 7].map((gameNumber) => ({ seriesNumber: 0, gameNumber, result: 'W', margin: 2 }));
+    const series1 = allGames((i) => (i === 2 ? 'L' : 'W')).slice(0, 3);
+    const s = seasonStandings(seed, 1, [...headStart, ...series1], 3, 5);
+    const all = s.conferences.flat();
+    for (const r of all) expect(r.wins + r.losses).toBe(8);
+    expect(all.find((r) => r.team === YOU)).toMatchObject({ wins: 7, losses: 1 });
+    expect(all.reduce((n, r) => n + r.wins, 0)).toBe(all.reduce((n, r) => n + r.losses, 0));
+    // The make-up games are against the other conference: division and conference records
+    // are the same as without the Head Start.
+    const without = seasonStandings(seed, 1, series1, 3).conferences.flat();
+    for (const r of all) {
+      const before = without.find((x) => x.team === r.team)!;
+      expect([r.divWins, r.divLosses, r.conferenceWins, r.conferenceLosses]).toEqual([before.divWins, before.divLosses, before.conferenceWins, before.conferenceLosses]);
+    }
+    // Days settle one at a time: the first two make-up games don't change as more go final.
+    const early = seasonStandings(seed, 1, headStart.slice(0, 2), 0, 2).conferences.flat();
+    for (const r of early) expect(r.wins + r.losses).toBe(2);
+  });
+
   it('gives a dominant season both titles, and a losing one neither', () => {
     const seed = seeds[2]!;
     expect(seasonStandings(seed, 1, allGames(() => 'W'), 84).titles).toEqual({ division: true, conference: true, league: true });

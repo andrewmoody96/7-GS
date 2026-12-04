@@ -96,9 +96,12 @@ describe('Head Start: playing before Opening Day', () => {
       seriesLost: 0,
       winGoal: 60,
     });
-    // The standings start at Opening Day: nobody has played yet, the other teams included.
+    // The Head Start counts in the standings too, and every other team has played the same
+    // three games (make-up games against the other conference).
     const standings = await t.ok('getStandings', { token, params: { seasonId: season!.id } });
-    expect(standings.league.map((r) => r.wins + r.losses)).toEqual(standings.league.map(() => 0));
+    expect(standings.league.map((r) => r.wins + r.losses)).toEqual(standings.league.map(() => 3));
+    expect(standings.league.find((r) => r.you)).toMatchObject({ wins: 1, losses: 2, divWins: 0, divLosses: 0, conferenceWins: 0, conferenceLosses: 0 });
+    for (const r of standings.league) expect(r.divWins + r.divLosses + r.conferenceWins + r.conferenceLosses).toBe(0);
     // The goal locks once Series 1 is under way.
     expect(await t.fails('updateSeason', { token, params: { seasonId: season!.id }, body: { winGoal: 50 } }, 409)).toMatchObject({
       code: 'OUT_OF_SEASON',
