@@ -996,8 +996,10 @@ function computeStandings(world: UserWorld, season: SeasonRow, now: Date): Seaso
           return { seriesNumber: s.number, gameNumber: g.gameNumber, result, margin: line.us - line.them };
         }),
     );
-  // The demo settles a day once it's over.
-  const settled = Math.max(0, Math.min(SERIES_PER_SEASON * 7, diffLocalDays(todayOf(world, now), season.startDate)));
+  // The demo settles a day once it's over, counted from Opening Day (a Head Start's days
+  // aren't in the standings).
+  const openingDay = addDays(season.playEndDate, -(SERIES_PER_SEASON * 7 - 1));
+  const settled = Math.max(0, Math.min(SERIES_PER_SEASON * 7, diffLocalDays(todayOf(world, now), openingDay)));
   return seasonStandings(leagueSeedFor(world.user.id), season.number, games, settled);
 }
 

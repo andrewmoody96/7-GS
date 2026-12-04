@@ -5,6 +5,7 @@
 
 import type { StandingsDto, StandingsRowDto } from '@7gs/contracts';
 import {
+  addDays,
   diffDays,
   DIVISION_NAMES,
   CONFERENCE_ABBREVIATIONS,
@@ -45,9 +46,14 @@ async function standingsGames(tx: Db, seasonId: string): Promise<StandingsGame[]
   });
 }
 
-/** How many of the season's 84 days have gone final for this player. */
-function daysSettled(user: Pick<UserRow, 'finalizedThrough'>, season: SeasonRow): number {
-  return Math.max(0, Math.min(SEASON_DAYS, diffDays(user.finalizedThrough, season.startDate) + 1));
+/**
+ * How many of the season's 84 days have gone final for this player, counted from Opening Day
+ * (Series 1's Monday). A Head Start's days come before it and aren't in the standings, so
+ * the other teams don't start until Opening Day either.
+ */
+export function daysSettled(user: Pick<UserRow, 'finalizedThrough'>, season: Pick<SeasonRow, 'playEndDate'>): number {
+  const openingDay = addDays(season.playEndDate, -(SEASON_DAYS - 1));
+  return Math.max(0, Math.min(SEASON_DAYS, diffDays(user.finalizedThrough, openingDay) + 1));
 }
 
 export async function computeStandings(tx: Db, user: Pick<UserRow, 'id' | 'finalizedThrough'>, season: SeasonRow): Promise<SeasonStandings> {

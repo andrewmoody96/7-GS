@@ -507,7 +507,9 @@ Baseball's rule for a game stopped partway through: it isn't a loss; it resumes 
   its conference and 3 from the other, never the same team twice. A conference has 15
   teams, so the 5-and-3 split can't work for all of them: one team per conference plays 6
   and 2. Each game is drawn from a strength every team gets for the season (a few run hot).
-  A day's games count once it's gone final.
+  A day's games count once it's gone final. The standings start on Opening Day: a Head
+  Start's games count toward your season record but not the standings, and the other teams
+  don't play during it.
 - **Standings show the tiebreakers:** every team's division and conference record sits
   under its name (since 1.4.2).
 - **Titles, no playoffs:** the best record in your division when the season ends is the

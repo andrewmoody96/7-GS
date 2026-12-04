@@ -96,6 +96,9 @@ describe('Head Start: playing before Opening Day', () => {
       seriesLost: 0,
       winGoal: 60,
     });
+    // The standings start at Opening Day: nobody has played yet, the other teams included.
+    const standings = await t.ok('getStandings', { token, params: { seasonId: season!.id } });
+    expect(standings.league.map((r) => r.wins + r.losses)).toEqual(standings.league.map(() => 0));
     // The goal locks once Series 1 is under way.
     expect(await t.fails('updateSeason', { token, params: { seasonId: season!.id }, body: { winGoal: 50 } }, 409)).toMatchObject({
       code: 'OUT_OF_SEASON',
