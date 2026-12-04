@@ -501,15 +501,16 @@ Baseball's rule for a game stopped partway through: it isn't a loss; it resumes 
   Teams you've faced longest ago come first, so all 29 come up within about a year.
   Never the same team two weeks running. A Head Start week faces an irregular team that
   isn't on the season's schedule.
-- **Standings** (rules `seasonStandings`): every team plays 84 games. Your games count as
+- **Standings** (rules `seasonStandings`): every team plays 84 games (plus a Head Start's). Your games count as
   you played them. The other teams play a schedule by the same rules as yours (rules
   `leagueRounds`, since 1.4.2): each of its 4 division rivals once, then 5 from the rest of
   its conference and 3 from the other, never the same team twice. A conference has 15
   teams, so the 5-and-3 split can't work for all of them: one team per conference plays 6
   and 2. Each game is drawn from a strength every team gets for the season (a few run hot).
-  A day's games count once it's gone final. The standings start on Opening Day: a Head
-  Start's games count toward your season record but not the standings, and the other teams
-  don't play during it.
+  A day's games count once it's gone final. A Head Start counts too (since 1.4.2): on each
+  of its days every other team plays a make-up game against a team from the other
+  conference, so every team has played as many games, your standings record matches your
+  season record, and division and conference records are untouched.
 - **Standings show the tiebreakers:** every team's division and conference record sits
   under its name (since 1.4.2).
 - **Titles, no playoffs:** the best record in your division when the season ends is the

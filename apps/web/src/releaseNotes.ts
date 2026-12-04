@@ -60,7 +60,7 @@ export const RELEASES: readonly ReleaseNote[] = [
         version: '1.4.2-beta',
         fixed: [
           'Tiebreaker bug fixes: every team now plays a schedule by your rules, so other teams’ records were recalculated. Yours didn’t change.',
-          'After a Head Start, the other teams no longer start their season before yours does.',
+          'A Head Start now counts in the standings, and every other team plays the same number of make-up games, so your record and the standings agree.',
           'Standings show each team’s division and conference records, the tiebreakers.',
           'Three-letter team badges fit in standings.',
           'Clearer wording for the bench and subs.',
