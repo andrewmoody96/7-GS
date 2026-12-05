@@ -530,6 +530,8 @@ export interface SeasonStandings {
 }
 
 const GAMES_PER_TEAM = 84;
+/** A Head Start runs from sign-up to the Sunday before Opening Day: at most six days. */
+const MAX_HEAD_START_DAYS = 6;
 
 /** Each team's strength for the season (about .350–.650; a few run hot). */
 function strengths(leagueSeed: number, seasonNumber: number): number[] {
@@ -543,13 +545,23 @@ function strengths(leagueSeed: number, seasonNumber: number): number[] {
 const pct = (w: number, l: number) => (w + l === 0 ? 0 : w / (w + l));
 
 /**
- * A season's standings so far. `daysSettled` (0–84) is how many of the season's days have
- * gone final: the other teams' games through then count, and the player's decided games.
+ * A season's standings so far. `daysSettled` (0–84) is how many of the season's days from
+ * Opening Day have gone final: the other teams' games through then count, and the player's
+ * decided games. `headStartSettled` (0–6) is how many Head Start days before Opening Day have
+ * gone final: the player's Head Start games count, and every other team plays the same
+ * number of make-up games against the other conference, so every team has played as many
+ * games and the division and conference records are untouched.
  * Titles: best record in the division, in the conference, and across the whole league.
  * Ties: overall record, then record in the division, then in the conference, then run
  * differential (no head-to-head).
  */
-export function seasonStandings(leagueSeed: number, seasonNumber: number, games: readonly StandingsGame[], daysSettled: number): SeasonStandings {
+export function seasonStandings(
+  leagueSeed: number,
+  seasonNumber: number,
+  games: readonly StandingsGame[],
+  daysSettled: number,
+  headStartSettled = 0,
+): SeasonStandings {
   const alignment = seasonAlignment(leagueSeed, seasonNumber);
   const schedule = seasonSchedule(leagueSeed, seasonNumber);
   const strength = strengths(leagueSeed, seasonNumber);
@@ -581,12 +593,42 @@ export function seasonStandings(leagueSeed: number, seasonNumber: number, games:
     }
   };
 
-  // The player's games, as played.
+  // The player's games, as played (a Head Start's against its own team).
+  const headStartOpponent = scheduledOpponent(leagueSeed, seasonNumber, 0).slot;
   for (const g of games) {
-    const opponent = schedule[g.seriesNumber - 1]?.slot;
+    const opponent = g.seriesNumber === 0 ? headStartOpponent : schedule[g.seriesNumber - 1]?.slot;
     if (opponent === undefined || g.result === null) continue;
     if (g.result === 'W') record(YOU, opponent, Math.max(1, g.margin));
     else record(opponent, YOU, Math.max(1, -g.margin));
+  }
+
+  // Everyone else's make-up games for the player's Head Start: each team against one from the
+  // other conference (14 and 14 once the player and their Head Start team are out).
+  const madeUp = Math.max(0, Math.min(MAX_HEAD_START_DAYS, headStartSettled));
+  if (madeUp > 0) {
+    const random = mulberry32(hashSeed(`${leagueSeed}:makeup:${seasonNumber}`));
+    const free = (conference: number) =>
+      shuffle(
+        Array.from({ length: TEAM_COUNT }, (_, t) => t).filter(
+          (t) => t !== YOU && t !== headStartOpponent && alignment.conferenceOf(t) === conference,
+        ),
+        random,
+      );
+    const [left, right] = [free(0), free(1)];
+    for (let i = 0; i < Math.min(left.length, right.length); i++) {
+      const a = left[i]!;
+      const b = right[i]!;
+      const sa = strength[a]!;
+      const sb = strength[b]!;
+      const pA = (sa * (1 - sb)) / (sa * (1 - sb) + sb * (1 - sa));
+      for (let game = 0; game < MAX_HEAD_START_DAYS; game++) {
+        const roll = random();
+        const margin = 1 + Math.floor(random() * 5);
+        if (game >= madeUp) continue;
+        if (roll < pA) record(a, b, margin);
+        else record(b, a, margin);
+      }
+    }
   }
 
   // Everyone else, a week at a time: seven games against the week's opponent.

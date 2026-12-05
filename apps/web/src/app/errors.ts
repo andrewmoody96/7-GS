@@ -25,6 +25,8 @@ export function errorMessage(error: unknown): string {
   if (error.reason && rainoutReasons.has(error.reason)) {
     return vocab.rainoutReason[error.reason as keyof typeof vocab.rainoutReason];
   }
+  // The server's wording is baseball's; say it in the account's sport.
+  if (error.reason === 'TODAY_MUST_HIT') return `A task added to today’s game is always a ${vocab.term.required.toLowerCase()}.`;
   if (error.code === 'NOT_ELIGIBLE' || error.code === 'VALIDATION_FAILED') {
     return error.message || vocab.error[error.code];
   }

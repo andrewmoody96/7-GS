@@ -986,7 +986,7 @@ export function toSeasonDto(world: UserWorld, season: SeasonRow, now: Date): Sea
 
 function computeStandings(world: UserWorld, season: SeasonRow, now: Date): SeasonStandings {
   const games: StandingsGame[] = world.series
-    .filter((s) => s.seasonNumber === season.number && s.number >= 1 && s.number <= SERIES_PER_SEASON)
+    .filter((s) => s.seasonNumber === season.number && s.number >= 0 && s.number <= SERIES_PER_SEASON)
     .flatMap((s) =>
       gamesOfSeries(world, s.id)
         .filter((g) => g.status === 'final')
@@ -996,9 +996,13 @@ function computeStandings(world: UserWorld, season: SeasonRow, now: Date): Seaso
           return { seriesNumber: s.number, gameNumber: g.gameNumber, result, margin: line.us - line.them };
         }),
     );
-  // The demo settles a day once it's over.
-  const settled = Math.max(0, Math.min(SERIES_PER_SEASON * 7, diffLocalDays(todayOf(world, now), season.startDate)));
-  return seasonStandings(leagueSeedFor(world.user.id), season.number, games, settled);
+  // The demo settles a day once it's over: the season's days from Opening Day, and a Head
+  // Start's before it (the other teams play make-up games then).
+  const today = todayOf(world, now);
+  const openingDay = addDays(season.playEndDate, -(SERIES_PER_SEASON * 7 - 1));
+  const settled = Math.max(0, Math.min(SERIES_PER_SEASON * 7, diffLocalDays(today, openingDay)));
+  const headStart = Math.max(0, Math.min(diffLocalDays(openingDay, season.startDate), diffLocalDays(today, season.startDate)));
+  return seasonStandings(leagueSeedFor(world.user.id), season.number, games, settled, headStart);
 }
 
 export function standings(world: UserWorld, seasonId: string, now: Date): StandingsDto {
@@ -1763,6 +1767,8 @@ export function updateTask(
     // Only days whose week hasn't started take the new runs.
     for (const game of planning) {
       for (const e of game.entries) if (e.taskId === task.id) e.points = task.points;
+      // Runs to win follows the planned lineup's runs.
+      if (game.snapshot) game.snapshot.threshold = plannedThreshold(game);
     }
   }
   return toTaskDto(world, task, now);
@@ -1782,6 +1788,8 @@ export function retireTask(world: UserWorld, taskId: string, now: Date): TaskDto
   for (const game of gamesByLock(world, now).planning) {
     game.entries = game.entries.filter((e) => e.taskId !== taskId);
     renumber(game);
+    // Still being planned, so runs to win follows the smaller lineup.
+    if (game.snapshot) game.snapshot.threshold = plannedThreshold(game);
   }
   return toTaskDto(world, task, now);
 }
