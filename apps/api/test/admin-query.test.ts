@@ -92,6 +92,19 @@ describe('admin: query', () => {
     expect(quoted.csv).toBe(`v,long\r\n"a, ""b""",${'y'.repeat(1000)}\r\n`);
   });
 
+  it('lists every table and its columns for autocomplete', async () => {
+    const t = new TestApp(env.db, '2026-10-02T15:00:00Z', { config: adminConfig });
+    const token = await unlockedBoss(t);
+    const { tables } = await t.ok('adminSchema', { token });
+    const users = tables.find((x) => x.name === 'users')!;
+    expect(users.columns.slice(0, 2)).toEqual([
+      { name: 'id', type: 'uuid' },
+      { name: 'email', type: 'text' },
+    ]);
+    expect(tables.map((x) => x.name)).toContain('sign_in_requests');
+    expect(tables.some((x) => x.name.startsWith('__'))).toBe(false);
+  });
+
   it('needs the admin unlock, and is a plain 404 for everyone else', async () => {
     const t = new TestApp(env.db, '2026-10-02T15:00:00Z', { config: adminConfig });
     const boss = await t.signIn('boss@example.com', CHICAGO);
@@ -100,6 +113,7 @@ describe('admin: query', () => {
     const nosy = await t.signIn('nosy@example.com', CHICAGO);
     expect((await t.fails('adminQuery', { token: nosy.token, body: { sql: 'select 1' } }, 404)).code).toBe('NOT_FOUND');
     expect((await t.fails('adminQueryCsv', { token: nosy.token, body: { sql: 'select 1' } }, 404)).code).toBe('NOT_FOUND');
+    expect((await t.fails('adminSchema', { token: nosy.token }, 404)).code).toBe('NOT_FOUND');
   });
 });
 

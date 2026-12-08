@@ -1,5 +1,5 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import type { ApiClient } from '../api/client';
 import type { CheckoffQueue } from '../api/offlineQueue';
@@ -22,8 +22,11 @@ import { TodayScreen } from '../screens/Today';
 import { AppShell, AuthGate } from './AppShell';
 import { ApiProvider } from './context';
 import { ToastProvider } from './toast';
-import { QueryScreen } from '../screens/Query';
 import { AccountsScreen } from '../screens/Accounts';
+import { Loading } from '../components/States';
+
+// Admin only, with its own editor: loaded when opened, never with the app.
+const QueryScreen = lazy(() => import('../screens/Query').then((m) => ({ default: m.QueryScreen })));
 import { SetupScreen } from '../screens/Setup';
 import { AchievementsLabScreen, BadgesScreen } from '../screens/Badges';
 import { StandingsScreen } from '../screens/LeagueStandings';
@@ -73,7 +76,14 @@ export function AppRoutes() {
         <Route path="team/settings" element={<SettingsScreen />} />
         <Route path="team/settings/changes" element={<ChangesScreen />} />
         <Route path="team/admin/accounts" element={<AccountsScreen />} />
-        <Route path="team/admin/query" element={<QueryScreen />} />
+        <Route
+          path="team/admin/query"
+          element={
+            <Suspense fallback={<Loading label="Loading the query page" />}>
+              <QueryScreen />
+            </Suspense>
+          }
+        />
         <Route path="team/badges" element={<BadgesScreen />} />
         <Route path="team/standings" element={<StandingsScreen />} />
         <Route path="team/badges/lab" element={<AchievementsLabScreen />} />

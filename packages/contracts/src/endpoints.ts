@@ -61,6 +61,8 @@ export const endpoints = {
   // Admin (ADMIN_EMAILS only; anyone else gets 404)
   unlockAdmin: endpoint({ method: 'POST', path: '/v1/admin/unlock', body: S.AdminUnlock, response: S.Ok }),
   listAccounts: endpoint({ method: 'GET', path: '/v1/admin/accounts', response: S.AdminAccountList }),
+  /** Every table and its columns, for autocomplete on the Query page. */
+  adminSchema: endpoint({ method: 'GET', path: '/v1/admin/schema', response: S.AdminSchema }),
   /** A read-only SQL query, a page of 50 rows at a time, sorted by any column. */
   adminQuery: endpoint({ method: 'POST', path: '/v1/admin/query', body: S.AdminQueryRequest, response: S.AdminQueryResult }),
   /** The same query's whole result as CSV. */

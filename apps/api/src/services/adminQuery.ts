@@ -138,3 +138,21 @@ export async function runAdminQueryCsv(db: Db, query: string, sort: QuerySort | 
     return { csv: `${lines.join('\r\n')}\r\n`, rows: rows.length, clipped };
   });
 }
+
+/** Every table in the app's schema with its columns, in column order. */
+export async function adminSchema(db: Db) {
+  const rows = rowsOf(
+    await db.execute(sql`
+      SELECT table_name, column_name, data_type
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+      ORDER BY table_name, ordinal_position`),
+  );
+  const tables = new Map<string, { name: string; type: string }[]>();
+  for (const r of rows) {
+    const name = String(r.table_name);
+    if (!tables.has(name)) tables.set(name, []);
+    tables.get(name)!.push({ name: String(r.column_name), type: String(r.data_type) });
+  }
+  return { tables: [...tables].map(([name, columns]) => ({ name, columns })) };
+}

@@ -723,6 +723,10 @@ export const AdminQueryResult = z.object({
   /** How long the query took, in milliseconds. */
   ms: z.number().min(0),
 });
+/** The database's tables and columns, for the Query page's autocomplete. */
+export const AdminSchema = z.object({
+  tables: z.array(z.object({ name: z.string(), columns: z.array(z.object({ name: z.string(), type: z.string() })) })),
+});
 export const AdminQueryCsvRequest = AdminQueryRequest.omit({ page: true });
 export const AdminQueryCsv = z.object({
   /** The whole result as CSV (UTF-8, header row first), every value in full. */

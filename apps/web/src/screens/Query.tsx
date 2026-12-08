@@ -12,6 +12,8 @@ import { errorMessage } from '../app/errors';
 import { useAdminAccountsQuery } from '../app/queries';
 import { EmptyState, Loading } from '../components/States';
 import { vocab } from '../vocab';
+import { formatSql } from '../lib/sqlFormat';
+import { SqlEditor } from '../components/SqlEditor';
 import { AdminUnlock } from './Accounts';
 
 const DRAFT_KEY = '7gs.admin.query';
@@ -80,6 +82,14 @@ export function QueryScreen() {
   const [ran, setRan] = useState<Ran | null>(null);
   // Whether the admin pages are unlocked on this device (the unlock form shows first if not).
   const probe = useAdminAccountsQuery();
+  // Tables and columns for the editor's suggestions (none until unlocked).
+  const schema = useQuery({
+    queryKey: ['admin', 'schema'],
+    queryFn: () => api.call('adminSchema'),
+    enabled: probe.isSuccess,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
 
   const result = useQuery({
     queryKey: ['admin', 'query', ran],
@@ -151,27 +161,15 @@ export function QueryScreen() {
           run();
         }}
       >
-        <label className="field__label" htmlFor={editorId}>
-          SQL
-        </label>
-        <textarea
-          id={editorId}
-          className="input textarea query__editor"
-          value={draft}
-          rows={5}
-          placeholder="select * from users"
-          autoCapitalize="off"
-          autoCorrect="off"
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              run();
-            }
-          }}
-        />
+        <div className="query__label">
+          <span className="field__label" id={editorId}>
+            SQL
+          </span>
+          <button type="button" className="btn btn--small" disabled={!draft.trim()} onClick={() => setDraft(formatSql(draft))}>
+            Format
+          </button>
+        </div>
+        <SqlEditor value={draft} onChange={setDraft} onRun={run} tables={schema.data?.tables ?? []} label={editorId} />
         <div className="query__examples" aria-label="Examples">
           {EXAMPLES.map((x) => (
             <button key={x.label} type="button" className="query__example" onClick={() => setDraft(x.sql)}>
@@ -179,7 +177,9 @@ export function QueryScreen() {
             </button>
           ))}
         </div>
-        <p className="field__hint">Read-only: a query can read every table but never change anything. Queries stop after 20 seconds.</p>
+        <p className="field__hint">
+          Read-only: a query can read every table but never change anything. Queries stop after 20 seconds. Suggestions show as you type.
+        </p>
         <div className="query__actions">
           <button type="submit" className="btn btn--primary" disabled={!draft.trim() || result.isFetching}>
             {result.isFetching && !result.isPlaceholderData ? 'Running…' : 'Run'}

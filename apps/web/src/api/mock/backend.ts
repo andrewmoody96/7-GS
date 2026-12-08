@@ -255,6 +255,7 @@ export class MockBackend {
         ],
       };
     },
+    adminSchema: () => ({ tables: [] }),
     adminQuery: () => {
       throw new ApiError(400, 'VALIDATION_FAILED', 'The demo has no database: queries run on the live app.');
     },
