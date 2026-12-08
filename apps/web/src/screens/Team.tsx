@@ -400,6 +400,7 @@ export function SettingsScreen() {
       {me.data?.isAdmin ? (
         <nav className="todo teamnav" aria-label="Admin">
           <TeamLink to="/team/admin/accounts" title="Accounts" sub="Who’s signed up, and when each account was last seen." />
+          <TeamLink to="/team/admin/query" title="Query" sub="Read-only SQL on the live database, with CSV download." />
         </nav>
       ) : null}
       <RemindersCard />

@@ -255,6 +255,13 @@ export class MockBackend {
         ],
       };
     },
+    adminSchema: () => ({ tables: [] }),
+    adminQuery: () => {
+      throw new ApiError(400, 'VALIDATION_FAILED', 'The demo has no database: queries run on the live app.');
+    },
+    adminQueryCsv: () => {
+      throw new ApiError(400, 'VALIDATION_FAILED', 'The demo has no database: queries run on the live app.');
+    },
     putAvatar: ({ world, body, now }) => {
       const w = world();
       w.user.avatar = (body as { image: string }).image;

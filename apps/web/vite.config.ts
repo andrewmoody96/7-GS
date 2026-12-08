@@ -47,6 +47,8 @@ export default defineConfig({
           '**/*-latin-wght-normal-*.woff2',
           '**/*-latin-ext-wght-normal-*.woff2',
         ],
+        // The admin Query page and its editor load when opened, so players never download them.
+        globIgnores: ['**/Query-*.js'],
         navigateFallback: `${BASE}index.html`,
         navigateFallbackDenylist: [/^\/v1\//],
         runtimeCaching: [

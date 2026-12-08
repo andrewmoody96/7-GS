@@ -16,6 +16,7 @@ import {
   verifyPasswordChallenge,
   type SignInNext,
 } from '../services/auth';
+import { recordSignInRequest } from '../services/signInLog';
 import { inUserTx } from '../services/today';
 import { meView } from '../services/users';
 
@@ -53,6 +54,7 @@ export function authRoutes(deps: Deps): AnyRoute[] {
       }
       if (!isEmailAllowed(deps.config.allowedEmails, email)) {
         deps.log.info('Sign-in refused: not on the invite list', { email });
+        await recordSignInRequest(deps, email, 'not_invited', now);
         throw new ApiException(
           403,
           'NOT_ELIGIBLE',
@@ -72,13 +74,16 @@ export function authRoutes(deps: Deps): AnyRoute[] {
           await deps.mailer.sendMagicLink(email, signInLink(c, deps, token), code);
         } catch (error) {
           deps.log.error('Magic link email failed', { email, error: describeError(error) });
+          await recordSignInRequest(deps, email, 'email_failed', now);
           if (devLogin) return { sent: true as const, devToken: token, emailed: false };
           throw new ApiException(502, 'CONFLICT', 'We couldn’t send the email. Try again in a minute.', 'EMAIL_FAILED');
         }
+        await recordSignInRequest(deps, email, 'sent', now);
         return devLogin ? { sent: true as const, devToken: token, emailed: true } : { sent: true as const };
       }
       // No email provider configured (development): hand the token back and log it.
       deps.log.info('Magic link issued (no email provider configured)', { email, devToken: token });
+      await recordSignInRequest(deps, email, 'no_email', now);
       return { sent: true as const, devToken: token };
     }),
 
