@@ -5,6 +5,7 @@
 
 import type { StandingsDto, StandingsRowDto } from '@7gs/contracts';
 import {
+  addDays,
   diffDays,
   DIVISION_NAMES,
   CONFERENCE_ABBREVIATIONS,
@@ -25,7 +26,7 @@ import { ensureLeague, type LeagueTeamRow } from './league';
 
 const SEASON_DAYS = SERIES_PER_SEASON * 7;
 
-/** The player's final games in a season's 12 series, as standings count them. */
+/** The player's final games in a season's Head Start and 12 series, as standings count them. */
 async function standingsGames(tx: Db, seasonId: string): Promise<StandingsGame[]> {
   const rows = await tx
     .select({
@@ -37,7 +38,7 @@ async function standingsGames(tx: Db, seasonId: string): Promise<StandingsGame[]
     })
     .from(games)
     .innerJoin(series, eq(series.id, games.seriesId))
-    .where(and(eq(series.seasonId, seasonId), eq(games.status, 'final'), between(series.number, 1, SERIES_PER_SEASON)));
+    .where(and(eq(series.seasonId, seasonId), eq(games.status, 'final'), between(series.number, 0, SERIES_PER_SEASON)));
   return rows.map((g) => {
     const result = g.result === 'W' || g.result === 'L' ? g.result : null;
     const line = scoreline({ result, runs: g.runs, threshold: g.threshold ?? 1 });
@@ -45,13 +46,26 @@ async function standingsGames(tx: Db, seasonId: string): Promise<StandingsGame[]
   });
 }
 
-/** How many of the season's 84 days have gone final for this player. */
-function daysSettled(user: Pick<UserRow, 'finalizedThrough'>, season: SeasonRow): number {
-  return Math.max(0, Math.min(SEASON_DAYS, diffDays(user.finalizedThrough, season.startDate) + 1));
+/**
+ * How many days have gone final for this player: of the season's 84 from Opening Day
+ * (Series 1's Monday), and of a Head Start before it (the other teams play make-up games on
+ * those days).
+ */
+export function daysSettled(
+  user: Pick<UserRow, 'finalizedThrough'>,
+  season: Pick<SeasonRow, 'startDate' | 'playEndDate'>,
+): { season: number; headStart: number } {
+  const openingDay = addDays(season.playEndDate, -(SEASON_DAYS - 1));
+  const headStartDays = Math.max(0, diffDays(openingDay, season.startDate));
+  return {
+    season: Math.max(0, Math.min(SEASON_DAYS, diffDays(user.finalizedThrough, openingDay) + 1)),
+    headStart: Math.max(0, Math.min(headStartDays, diffDays(user.finalizedThrough, season.startDate) + 1)),
+  };
 }
 
 export async function computeStandings(tx: Db, user: Pick<UserRow, 'id' | 'finalizedThrough'>, season: SeasonRow): Promise<SeasonStandings> {
-  return seasonStandings(leagueSeedFor(user.id), season.number, await standingsGames(tx, season.id), daysSettled(user, season));
+  const days = daysSettled(user, season);
+  return seasonStandings(leagueSeedFor(user.id), season.number, await standingsGames(tx, season.id), days.season, days.headStart);
 }
 
 /** A finished season's titles (null while it's still being played). */

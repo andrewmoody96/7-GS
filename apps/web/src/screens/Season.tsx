@@ -55,20 +55,8 @@ export interface StatItem {
   to?: string;
 }
 
-export function Standings({
-  season: s,
-  total,
-  extra = [],
-  afterBoard,
-}: {
-  season: SeasonDto;
-  total: number;
-  extra?: StatItem[];
-  /** Shown right under the record board (Team: the standings line). */
-  afterBoard?: ReactNode;
-}) {
-  const played = s.wins + s.losses;
-  const winPct = played === 0 ? null : Math.round((s.wins / played) * 1000) / 1000;
+/** The season's stat tiles: run differential, Rally wins, series record, streak, games left, then `extra`. */
+export function seasonStatItems(s: SeasonDto, total: number, extra: StatItem[] = []): StatItem[] {
   const stats: StatItem[] = [
     { label: vocab.terms.runDifferential, value: signed(s.displayDifferential) },
     { label: vocab.terms.rallyWins, value: String(s.rallyWins) },
@@ -79,7 +67,52 @@ export function Standings({
   ];
   // Suspended games that ended with no decision: neither a W nor an L.
   if (s.noDecisions > 0) stats.splice(2, 0, { label: vocab.terms.noDecisions, value: String(s.noDecisions) });
-  const items: StatItem[] = [...stats, ...extra];
+  return [...stats, ...extra];
+}
+
+/** Stat tiles, three across; a tile with `to` opens that page. */
+export function StatGrid({ items }: { items: StatItem[] }) {
+  return (
+    <dl className="statgrid">
+      {items.map(({ label, value, note, to }) => (
+        <div key={label} className={`stat${to ? ' stat--link' : ''}`}>
+          <dt>
+            {to ? (
+              <Link to={to} className="stat__link">
+                {label}
+              </Link>
+            ) : (
+              label
+            )}
+          </dt>
+          <dd>
+            {value}
+            {note ? <small className="stat__note">{note}</small> : null}
+            {to ? <IconChevronRight className="stat__chevron" aria-hidden="true" /> : null}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function Standings({
+  season: s,
+  total,
+  extra = [],
+  afterBoard,
+  showStats = true,
+}: {
+  season: SeasonDto;
+  total: number;
+  extra?: StatItem[];
+  /** Shown right under the record board (Team: your division). */
+  afterBoard?: ReactNode;
+  /** false: the caller shows the stat tiles itself (Team, which places them on a wide screen). */
+  showStats?: boolean;
+}) {
+  const played = s.wins + s.losses;
+  const winPct = played === 0 ? null : Math.round((s.wins / played) * 1000) / 1000;
   return (
     <>
       <section className="board board--record" aria-label={`${vocab.term.season} ${vocab.terms.record.toLowerCase()}`}>
@@ -105,26 +138,7 @@ export function Standings({
         </div>
       </section>
       {afterBoard}
-      <dl className="statgrid">
-        {items.map(({ label, value, note, to }) => (
-          <div key={label} className={`stat${to ? ' stat--link' : ''}`}>
-            <dt>
-              {to ? (
-                <Link to={to} className="stat__link">
-                  {label}
-                </Link>
-              ) : (
-                label
-              )}
-            </dt>
-            <dd>
-              {value}
-              {note ? <small className="stat__note">{note}</small> : null}
-              {to ? <IconChevronRight className="stat__chevron" aria-hidden="true" /> : null}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {showStats ? <StatGrid items={seasonStatItems(s, total, extra)} /> : null}
     </>
   );
 }

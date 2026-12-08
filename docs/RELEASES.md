@@ -63,6 +63,8 @@ Pull requests can merge into `main` whenever they're ready (the GitHub Pages dem
 
 ## History
 
+- **1.4.3-beta** (December 2026): a Head Start counts in the standings, with make-up games for every other team (the other teams no longer start playing during it); deleting a task or lowering its points before the week starts no longer leaves a day unwinnable (migration 0020 repairs unfinished days); basketball and hockey wording fixes.
+- **1.4.2-beta** (December 2026): tiebreaker bug fixes (every team plays a schedule by the player's rules; other teams' records recalculated mid-season); standings show each team's division and conference records (the tiebreakers); three-letter badges fit; clearer bench and sub wording; a side bar and two columns on wide screens (iPad landscape, computers); your division on the Team page; a scouting report on the other team on Series; team names never cut off.
 - **1.4.1-beta** (December 2026): finishing the guided setup no longer starts it over from step 1.
 - **1.4.0-beta** (December 2026): a heads-up (popup and a Today banner) that playoffs arrive in 2.0 on Sunday, December 20; the next season starts only when you start it.
 - **1.3.7-beta** (November 2026): a ≡ menu in the top bar (Settings, How it works, What's changed) in place of the ? button.

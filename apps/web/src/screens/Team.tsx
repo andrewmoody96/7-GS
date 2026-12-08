@@ -4,7 +4,7 @@
 // Injuries. Then Team History and Settings.
 
 import type { StarterDto, TaskDto } from '@7gs/contracts';
-import type { LocalDate } from '@7gs/rules';
+import { opponentTown, type LocalDate } from '@7gs/rules';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -27,7 +27,8 @@ import { AllowanceChips, IlExplainer, TaskGroup, TaskSheet } from '../components
 import { formatRange, formatTimeOfDay, formatWinPct, signed } from '../lib/format';
 import type { CareerDto, SeasonDto, SeriesSummaryDto } from '@7gs/contracts';
 import { vocab } from '../vocab';
-import { Clubhouse, GoalCard, Pace, seasonStatusLabel, seasonTotals, Standings, type StatItem } from './Season';
+import { Clubhouse, GoalCard, Pace, seasonStatItems, seasonStatusLabel, seasonTotals, StatGrid, Standings, type StatItem } from './Season';
+import { ordinal, TeamMark } from './LeagueStandings';
 import { WeekCardView } from './WeekCard';
 import { TeamBadge } from '../components/Badges';
 import { ReleaseNoteView } from '../components/WhatsNew';
@@ -89,8 +90,12 @@ export function TeamScreen() {
   if (season.isError) return <ErrorPanel error={season.error} onRetry={() => void season.refetch()} />;
   const s = season.data;
   const totals = s ? seasonTotals(me.data, s) : null;
+  // Two columns on a wide screen: the team, its record, division and pace on the left; the
+  // stats, links and win goal on the right. A phone keeps one column in the usual order.
   return (
-    <div className="screen screen--team">
+    <div className="screen screen--team screen--wide">
+      <div className="split split--team">
+      <div className="split__a">
       <header className="screen__head teamhead">
         {/* The season line and the chips run full width; the name and the big photo share the row between. */}
         <p className="screen__kicker teamhead__kicker">
@@ -104,28 +109,26 @@ export function TeamScreen() {
         </div>
       </header>
       {s && totals ? (
-        <Standings
-          season={s}
-          total={totals.total}
-          afterBoard={<StandingsLine seasonId={s.id} />}
-          extra={[badgesStat(badges), ...titleStats(career.data)]}
-        />
+        <Standings season={s} total={totals.total} afterBoard={<DivisionCard seasonId={s.id} />} showStats={false} />
       ) : null}
+      {s && totals ? <Pace season={s} total={totals.total} /> : null}
+      </div>
+      <div className="split__b">
+      {s && totals ? <StatGrid items={seasonStatItems(s, totals.total, [badgesStat(badges), ...titleStats(career.data)])} /> : null}
       <nav className="todo teamnav" aria-label={vocab.tabs.team}>
         <TeamLink to="/team/management" title={vocab.flavor.management} sub="This Week, Default Lineups and Injuries." />
         <TeamLink to="/team/history" title={TEAM_SECTIONS.history} sub="Past series and seasons, and your career stats." />
         <TeamLink to="/team/settings" title={TEAM_SECTIONS.settings} sub="Name, sport, look, reminders and account." />
       </nav>
       {s && totals ? (
-        <>
-          <Pace season={s} total={totals.total} />
-          <GoalCard season={s} total={totals.total} phase={me.data?.position.phase ?? 'season'} headStart={totals.headStart} />
-        </>
+        <GoalCard season={s} total={totals.total} phase={me.data?.position.phase ?? 'season'} headStart={totals.headStart} />
       ) : (
         <EmptyState title={vocab.term.season}>
           <p>No season on the calendar yet.</p>
         </EmptyState>
       )}
+      </div>
+      </div>
     </div>
   );
 }
@@ -240,29 +243,52 @@ function titleStats(c: CareerDto | undefined): StatItem[] {
   ];
 }
 
-const ORDINAL = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+/** "Wichita Falls Whenevers" → "Whenevers". */
+function nickname(name: string): string {
+  const town = opponentTown(name);
+  return town && name.length > town.length ? name.slice(town.length + 1) : name;
+}
 
-/** Under the record: where the team stands in its division, opening the full standings. */
-function StandingsLine({ seasonId }: { seasonId: string }) {
+/**
+ * Under the record: your division at a glance (place, team, W–L, games back), opening the
+ * full standings. Until the standings load, a plain link.
+ */
+function DivisionCard({ seasonId }: { seasonId: string }) {
   const standings = useStandingsQuery(seasonId);
-  let text = 'Standings';
-  if (standings.data) {
-    const conference = standings.data.conferences.find((l) => l.yours)!;
-    const division = conference.divisions.find((d) => d.yours)!;
-    const place = division.rows.findIndex((r) => r.you) + 1;
-    const me = division.rows[place - 1]!;
-    const where = `${conference.abbreviation} ${division.name}`;
-    const played = division.rows.some((r) => r.wins + r.losses > 0);
-    text = !played
-      ? `${where} · Standings`
-      : me.gamesBack === 0
-        ? `${ORDINAL(place)} in the ${where}`
-        : `${ORDINAL(place)} in the ${where} · ${me.gamesBack} GB`;
+  const conference = standings.data?.conferences.find((l) => l.yours);
+  const division = conference?.divisions.find((d) => d.yours);
+  if (!conference || !division) {
+    return (
+      <Link to="/team/standings" className="standingsline">
+        <span>Standings</span>
+        <IconChevronRight aria-hidden="true" />
+      </Link>
+    );
   }
+  const where = `${conference.abbreviation} ${division.name}`;
+  const place = division.rows.findIndex((r) => r.you) + 1;
   return (
-    <Link to="/team/standings" className="standingsline">
-      <span>{text}</span>
-      <IconChevronRight aria-hidden="true" />
+    <Link to="/team/standings" className="card divcard" aria-label={`${ordinal(place)} in the ${where}. Full standings`}>
+      <span className="divcard__head">
+        <strong className="divcard__title">{where}</strong>
+        <span className="divcard__more">
+          Full standings <IconChevronRight width={16} height={16} aria-hidden="true" />
+        </span>
+      </span>
+      <ol className="divcard__rows">
+        {division.rows.map((r, i) => (
+          <li key={r.name} className={`divcard__row${r.you ? ' is-you' : ''}`}>
+            <span className="divcard__place">{i + 1}</span>
+            <TeamMark row={r} />
+            {/* Your whole name; other teams by nickname. */}
+            <span className="divcard__name">{r.you ? r.name : nickname(r.name)}</span>
+            <span className="divcard__record">
+              {r.wins}–{r.losses}
+            </span>
+            <span className="divcard__gb">{r.gamesBack === 0 ? '–' : r.gamesBack.toFixed(1)}</span>
+          </li>
+        ))}
+      </ol>
     </Link>
   );
 }

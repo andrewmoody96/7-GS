@@ -44,7 +44,7 @@ function steadyPlayer(p: number, salt: number): StandingsGame[] {
 }
 
 const qualified = (from: PlayoffsFrom, seed: number, n: number, games: StandingsGame[]) =>
-  playoffSeeds(seasonStandings(seed, n, games, REGULAR_GAMES, from))
+  playoffSeeds(seasonStandings(seed, n, games, REGULAR_GAMES, 0, from))
     .flat()
     .map((s) => s.team);
 
@@ -153,7 +153,7 @@ describe('2.0 standings', () => {
     const seed = seeds[0]!;
     // Playoff-week games don't count toward standings.
     const games = season(84, (i) => (i % 3 === 0 ? 'L' : 'W'));
-    const s = seasonStandings(seed, 1, games, 84, ALL_2_0);
+    const s = seasonStandings(seed, 1, games, 84, 0, ALL_2_0);
     expect(s.gamesPerTeam).toBe(63);
     expect(s.complete).toBe(true);
     for (const r of s.league) expect(r.wins + r.losses).toBe(63);
@@ -165,7 +165,7 @@ describe('2.0 standings', () => {
     for (const seed of seeds) {
       const games = season(42, (i) => (i % 2 ? 'W' : 'L'));
       const before = seasonStandings(seed, 1, games, 42);
-      const after = seasonStandings(seed, 1, games, 42, { season: 1, fromSeries: 7 });
+      const after = seasonStandings(seed, 1, games, 42, 0, { season: 1, fromSeries: 7 });
       const record = (rows: typeof before.league) => rows.map((r) => `${r.team}:${r.wins}-${r.losses}:${r.runDiff}`).sort();
       expect(record(after.league)).toEqual(record(before.league));
     }
@@ -188,13 +188,13 @@ describe('2.0 standings', () => {
     for (let u = 0; u < 60; u++) {
       const seed = leagueSeedFor(`race-${u}`);
       const games = steadyPlayer(0.55, u + 3);
-      const final = seasonStandings(seed, 1, games, REGULAR_GAMES, ALL_2_0);
+      const final = seasonStandings(seed, 1, games, REGULAR_GAMES, 0, ALL_2_0);
       const inPlayoffs = new Set(playoffSeeds(final).flat().map((s) => s.team));
       const divisionWinners = new Set(final.divisions.map((d) => d[0]!.team));
       const topSeeds = new Set(final.conferences.map((c) => c[0]!.team));
-      expect(seasonStandings(seed, 1, games.slice(0, 28), 28, ALL_2_0).league.every((r) => r.mark === null)).toBe(true);
+      expect(seasonStandings(seed, 1, games.slice(0, 28), 28, 0, ALL_2_0).league.every((r) => r.mark === null)).toBe(true);
       for (const day of [35, 42, 49, 56, 63]) {
-        const s = seasonStandings(seed, 1, games.slice(0, day), day, ALL_2_0);
+        const s = seasonStandings(seed, 1, games.slice(0, day), day, 0, ALL_2_0);
         for (const r of s.league) {
           if (r.mark === null) continue;
           marked++;
@@ -225,7 +225,7 @@ describe('the bracket', () => {
       leagueSeed: seed,
       seasonNumber: 1,
       from: ALL_2_0,
-      standings: seasonStandings(seed, 1, games, REGULAR_GAMES, ALL_2_0),
+      standings: seasonStandings(seed, 1, games, REGULAR_GAMES, 0, ALL_2_0),
       postseasonDays,
       player,
     });
@@ -233,12 +233,12 @@ describe('the bracket', () => {
 
   it('waits for the regular season to finish', () => {
     expect(
-      playoffBracket({ ...input, standings: seasonStandings(seed, 1, winAll.slice(0, 50), 50, ALL_2_0), postseasonDays: 0, player: {} }),
+      playoffBracket({ ...input, standings: seasonStandings(seed, 1, winAll.slice(0, 50), 50, 0, ALL_2_0), postseasonDays: 0, player: {} }),
     ).toBeNull();
   });
 
   it('seeds the three division winners and a wild card by record, 1 v 4 and 2 v 3', () => {
-    const standings = seasonStandings(seed, 1, loseAll, REGULAR_GAMES, ALL_2_0);
+    const standings = seasonStandings(seed, 1, loseAll, REGULAR_GAMES, 0, ALL_2_0);
     const b = bracket(loseAll, 0)!;
     for (const c of [0, 1] as const) {
       const s = b.seeds[c];

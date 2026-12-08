@@ -14,7 +14,11 @@ interface BenchProps {
   final: boolean;
 }
 
-/** Bench tasks; after first pitch they can sub in for non-must-hit tasks that haven't scored. */
+/**
+ * Bench tasks: on standby, they never score on their own. After first pitch one can sub in
+ * for a lineup task that isn't a must-hit or done; it takes that spot and scores its own
+ * runs, and runs to win doesn't change.
+ */
 export function Bench({ game, locked, final }: BenchProps) {
   const bench = benchOf(game);
   const [subIn, setSubIn] = useState<LineupEntryDto | null>(null);
@@ -34,6 +38,10 @@ export function Bench({ game, locked, final }: BenchProps) {
   const [promote, setPromote] = useState<string | null>(null);
 
   if (bench.length === 0 && final) return null;
+  const must = vocab.term.required.toLowerCase();
+  const points = vocab.term.points.toLowerCase();
+  const target = vocab.terms.threshold.toLowerCase();
+  const lockedAt = vocab.term.lockedAt.toLowerCase();
 
   const close = () => {
     setSubIn(null);
@@ -48,12 +56,12 @@ export function Bench({ game, locked, final }: BenchProps) {
         </h2>
         <p className="card__sub">
           {canSub
-            ? `Sub in for a task that isn’t a ${vocab.term.required.toLowerCase()} and hasn’t scored.`
+            ? `Swap one in for a task that isn’t a ${must} or done yet. It scores its own ${points}; ${target} stays the same.`
             : final
               ? 'Didn’t play.'
               : canPromote
-                ? `Optional. Subs open at ${vocab.term.lockedAt.toLowerCase()}; ${vocab.pinchHit.makeMustHit.toLowerCase()} raises ${vocab.terms.threshold.toLowerCase()}.`
-                : `Subs open at ${vocab.term.lockedAt.toLowerCase()}.`}
+                ? `Bench tasks don’t score. Sub one in from ${lockedAt}, or ${vocab.pinchHit.makeMustHit.toLowerCase()} now (${target} goes up by its ${points}).`
+                : `Bench tasks don’t score. Sub one in from ${lockedAt}.`}
         </p>
       </header>
       {bench.length === 0 ? <p className="empty-line">No one on the bench yet.</p> : null}
@@ -141,6 +149,7 @@ export function Bench({ game, locked, final }: BenchProps) {
           </div>
         }
       >
+        <p className="muted">It takes that task’s spot and scores its own {points}. The task it replaces is out for the day.</p>
         {outs.length === 0 ? (
           <p className="empty-line">No eligible spot: {vocab.term.required.toLowerCase()}s and tasks that already scored stay in.</p>
         ) : (
