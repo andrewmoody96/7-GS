@@ -577,6 +577,24 @@ export const rainoutAllowances = pgTable(
   ],
 );
 
+// ── Sign-in log ──────────────────────────────────────────────────────────────
+
+/**
+ * Every request for a sign-in email, kept 90 days: the address, when, and what happened
+ * (`sent`, `not_invited`, `email_failed`). For the admin pages and the weekly admin email:
+ * login_tokens can't answer "did they ever try?", since expired links are deleted.
+ */
+export const signInRequests = pgTable(
+  'sign_in_requests',
+  {
+    id: uuid('id').primaryKey(),
+    email: text('email').notNull(),
+    requestedAt: instant('requested_at').notNull(),
+    outcome: text('outcome').notNull(),
+  },
+  (t) => [index('sign_in_requests_at_idx').on(t.requestedAt)],
+);
+
 // ── Reminders ────────────────────────────────────────────────────────────────
 
 /** Server-wide settings, e.g. the Web Push key pair generated on first use. */

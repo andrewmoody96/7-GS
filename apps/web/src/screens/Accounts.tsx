@@ -102,7 +102,7 @@ export function AccountsScreen() {
 }
 
 /** Enter the account password to open the admin pages on this device for 12 hours. */
-function AdminUnlock({ onUnlocked }: { onUnlocked: () => void }) {
+export function AdminUnlock({ onUnlocked }: { onUnlocked: () => void }) {
   const api = useApi();
   const [password, setPassword] = useState('');
   const passwordId = useId();

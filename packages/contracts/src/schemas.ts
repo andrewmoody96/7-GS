@@ -699,3 +699,35 @@ export const AdminAccount = z.object({
   theme: z.enum(THEMES),
 });
 export const AdminAccountList = z.object({ accounts: z.array(AdminAccount) });
+
+/** A read-only SQL query from the admin Query page: one SELECT (or WITH … SELECT). */
+export const AdminQuerySort = z.object({
+  /** 1-based column position in the result. */
+  column: z.number().int().min(1).max(1600),
+  dir: z.enum(['asc', 'desc']),
+});
+export const AdminQueryRequest = z.object({
+  sql: z.string().trim().min(1, 'Write a query first.').max(20_000),
+  /** 1-based; pages hold 50 rows. */
+  page: z.number().int().min(1).default(1),
+  sort: AdminQuerySort.nullable().default(null),
+});
+export const AdminQueryResult = z.object({
+  columns: z.array(z.string()),
+  /** Every value as Postgres prints it (null stays null); long ones are cut short with "…". */
+  rows: z.array(z.array(z.string().nullable())),
+  /** Rows in the whole result. */
+  total: z.number().int().min(0),
+  page: z.number().int().min(1),
+  pageSize: z.number().int().min(1),
+  /** How long the query took, in milliseconds. */
+  ms: z.number().min(0),
+});
+export const AdminQueryCsvRequest = AdminQueryRequest.omit({ page: true });
+export const AdminQueryCsv = z.object({
+  /** The whole result as CSV (UTF-8, header row first), every value in full. */
+  csv: z.string(),
+  rows: z.number().int().min(0),
+  /** True when the result had more rows than a download holds (ADMIN_CSV_MAX_ROWS). */
+  clipped: z.boolean(),
+});

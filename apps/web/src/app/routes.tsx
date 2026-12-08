@@ -22,6 +22,7 @@ import { TodayScreen } from '../screens/Today';
 import { AppShell, AuthGate } from './AppShell';
 import { ApiProvider } from './context';
 import { ToastProvider } from './toast';
+import { QueryScreen } from '../screens/Query';
 import { AccountsScreen } from '../screens/Accounts';
 import { SetupScreen } from '../screens/Setup';
 import { AchievementsLabScreen, BadgesScreen } from '../screens/Badges';
@@ -72,6 +73,7 @@ export function AppRoutes() {
         <Route path="team/settings" element={<SettingsScreen />} />
         <Route path="team/settings/changes" element={<ChangesScreen />} />
         <Route path="team/admin/accounts" element={<AccountsScreen />} />
+        <Route path="team/admin/query" element={<QueryScreen />} />
         <Route path="team/badges" element={<BadgesScreen />} />
         <Route path="team/standings" element={<StandingsScreen />} />
         <Route path="team/badges/lab" element={<AchievementsLabScreen />} />
