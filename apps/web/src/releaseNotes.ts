@@ -59,7 +59,7 @@ export const RELEASES: readonly ReleaseNote[] = [
       {
         version: '1.4.4-beta',
         fixed: [
-          'For the admin: a read-only Query page (SQL with suggestions, sortable pages of 50 rows, CSV download), a weekly email about sign-ups and activity, and a log of sign-in requests.',
+          'Improvements to the admin panel, and a weekly update email for admins.',
         ],
       },
       {
