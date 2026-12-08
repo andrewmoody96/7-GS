@@ -9,7 +9,7 @@
 // - `id` only has to be new and stay the same.
 
 /** The version this build is. Bump with every release, fixes included. */
-export const APP_VERSION = '1.4.3-beta';
+export const APP_VERSION = '1.4.4-beta';
 
 /** How a version is shown in the app: "v1.1.0-beta". */
 export const versionLabel = (version: string) => `v${version}`;
@@ -56,6 +56,12 @@ export const RELEASES: readonly ReleaseNote[] = [
     added: ['Start your next season when you’re ready. Seasons no longer start on their own.'],
     improved: ['Standings show one table at a time, starting with your division. Tap your place up top to switch.'],
     patches: [
+      {
+        version: '1.4.4-beta',
+        fixed: [
+          'For the admin: a read-only Query page (SQL with suggestions, sortable pages of 50 rows, CSV download), a weekly email about sign-ups and activity, and a log of sign-in requests.',
+        ],
+      },
       {
         version: '1.4.3-beta',
         fixed: [
