@@ -11,6 +11,7 @@ import { cryptoDice, type Deps } from './deps';
 import { consoleLogger } from './logger';
 import { createMailer } from './mailer';
 import { createWebPusher } from './push';
+import { runAdminDigest } from './services/adminDigest';
 import { runReminders } from './services/reminders';
 import { runFinalizer } from './services/finalizer';
 
@@ -61,6 +62,11 @@ function finalize(): Promise<void> {
     .then(() => runReminders(deps, systemClock.now()))
     .then((report) => {
       if (report.sent > 0) log.info('Reminders sent', { ...report });
+    })
+    // The weekly admin email (Mondays from 8 a.m.).
+    .then(() => runAdminDigest(deps, systemClock.now()))
+    .then((report) => {
+      if (report.sent > 0) log.info('Weekly admin email sent', { ...report });
     })
     .catch((error: unknown) => log.error('Finalizer crashed', { error: String(error) }))
     .finally(() => {
