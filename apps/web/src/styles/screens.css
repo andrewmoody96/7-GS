@@ -302,52 +302,82 @@
 
 .recap {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 10px 12px 12px;
   border-radius: var(--radius-l);
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-1);
 }
 
-.recap__stamp {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 52px;
-  border-radius: 8px;
-  background: var(--tile);
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.9rem;
-  color: var(--chalk-100);
-}
-
-.recap--win .recap__stamp {
-  color: var(--gold-300);
-  box-shadow: 0 0 0 2px var(--gold-500);
-}
-
-.recap--loss .recap__stamp {
-  color: var(--pennant-300);
-}
-
 .recap__kicker {
+  text-align: center;
   font-family: var(--font-display);
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.recap__main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.recap__stamp {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-width: 44px;
+  height: 52px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--tile);
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--chalk-100);
+}
+
+.recap__result {
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.recap--win .recap__stamp {
+  box-shadow: 0 0 0 2px var(--gold-500);
+}
+
+.recap--win .recap__result {
+  color: var(--gold-300);
+}
+
+.recap--loss .recap__result {
+  color: var(--pennant-300);
+}
+
+.recap__body {
+  min-width: 0;
+}
+
+.recap__vs {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  line-height: 1.1;
 }
 
 .recap__line {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 1.05rem;
   letter-spacing: 0.02em;
+  line-height: 1.2;
 }
 
 .recap__detail {
@@ -355,32 +385,60 @@
   color: var(--text-muted);
 }
 
-.recap__body {
-  min-width: 0;
+/* A: the score on the right, scoreboard style. */
+.recap__score {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.9rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--tile);
+  color: var(--chalk-100);
+}
+
+/* B: the score inside the result tile, under the letter. */
+.recap--b .recap__stamp {
+  width: 64px;
+  height: 60px;
+  gap: 2px;
+}
+
+.recap--b .recap__result {
+  font-size: 1.6rem;
+}
+
+.recap__tilescore {
+  font-size: 1rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* Rally Cap and Suspend share a row; whichever is there alone takes all of it. */
+.recap__actions {
+  display: flex;
+  gap: 8px;
 }
 
 .recap__cta {
-  justify-self: end;
-}
-
-/* Suspend game: the deadline sits under the label, so the score line keeps its room. */
-.recap__cta--stack {
+  flex: 1 1 0;
+  min-width: 0;
   flex-direction: column;
   gap: 0;
-  padding-block: 4px;
+  padding-block: 6px;
   line-height: 1.2;
+}
+
+.recap__cta--replay {
+  flex-direction: row;
 }
 
 .recap__label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-/* The Rally Cap call to action takes a full row on phones. */
-.recap__cta--wide {
-  grid-column: 1 / -1;
-  justify-self: stretch;
 }
 
 .recap__until {
@@ -390,13 +448,6 @@
   text-transform: none;
   letter-spacing: 0;
   opacity: 0.85;
-}
-
-@media (min-width: 480px) {
-  .recap__cta--wide {
-    grid-column: auto;
-    justify-self: end;
-  }
 }
 
 /* Editor and slot lists */

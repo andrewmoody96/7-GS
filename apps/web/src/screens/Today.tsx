@@ -32,6 +32,7 @@ import { RallySheet } from '../components/RallySheet';
 import { Scoreboard, type BoardStatus } from '../components/Scoreboard';
 import { Sheet } from '../components/Sheet';
 import { SuspendSheet } from '../components/SuspendSheet';
+import { FitLine } from '../components/FitLine';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { Tile } from '../components/Tile';
 import { formatDateLong, formatDeadline, formatTime, formatTimeOfDay, gameScore, weekdayLong, weekdayShort } from '../lib/format';
@@ -185,38 +186,63 @@ function LastNightGame({ game, opponent, timeZone }: { game: GameSummaryDto; opp
   const rally = game.resultDetail === 'rally';
   const eligible = quote.data?.eligible === true;
   const canSuspend = suspension.data?.ok === true;
+  // Mockup switch (temporary): ?recap=b shows the score in the result tile.
+  const layout = new URLSearchParams(window.location.search).get('recap') === 'b' ? 'b' : 'a';
+  const score = nd ? null : gameScore(game);
+  const until = (deadline: string | null | undefined) =>
+    deadline ? <span className="recap__until">until {formatDeadline(deadline, timeZone)}</span> : null;
   return (
-    <div className={`recap recap--${win ? 'win' : nd ? 'nd' : 'loss'}`}>
-      <div className="recap__stamp" aria-hidden="true">
-        {nd ? vocab.terms.noDecisionShort : game.result}
+    <div className={`recap recap--${win ? 'win' : nd ? 'nd' : 'loss'} recap--${layout}`}>
+      <p className="recap__kicker">
+        Last night · {vocab.gameLabel(game.gameNumber)} · {vocab.term.final}
+      </p>
+      <div className="recap__main">
+        <div className="recap__stamp" aria-hidden="true">
+          <span className="recap__result">{nd ? vocab.terms.noDecisionShort : game.result}</span>
+          {layout === 'b' && score ? <span className="recap__tilescore">{score}</span> : null}
+        </div>
+        <div className="recap__body">
+          <p className="recap__vs">vs</p>
+          <p className="recap__line">
+            <span className="sr-only">
+              {win ? 'Win' : nd ? vocab.terms.noDecision : 'Loss'}, {score ?? ''} against{' '}
+            </span>
+            <FitLine max={18} min={14}>
+              {opponent}
+            </FitLine>
+          </p>
+          <p className="recap__detail">{nd ? vocab.terms.noDecision : game.resultDetail ? vocab.resultDetail[game.resultDetail] : ''}</p>
+        </div>
+        {layout === 'a' && score ? (
+          <p className="recap__score" aria-hidden="true">
+            {score}
+          </p>
+        ) : null}
       </div>
-      <div className="recap__body">
-        <p className="recap__kicker">
-          Last night · {vocab.term.final} · {vocab.gameLabel(game.gameNumber)}
-        </p>
-        <p className="recap__line">
-          <span className="sr-only">{win ? 'Win' : nd ? vocab.terms.noDecision : 'Loss'}, </span>
-          {nd ? vocab.terms.noDecision : gameScore(game)} vs {opponent}
-        </p>
-        <p className="recap__detail">{game.resultDetail ? vocab.resultDetail[game.resultDetail] : ''}</p>
-      </div>
-      {canSuspend ? (
-        <button type="button" className="btn btn--quiet btn--small recap__cta recap__cta--stack" onClick={() => setSuspendOpen(true)}>
-          <span className="recap__label">
-            <IconPause width={16} height={16} /> {vocab.suspension.action}
-          </span>
-          {suspension.data?.deadline ? <span className="recap__until">until {formatDeadline(suspension.data.deadline, timeZone)}</span> : null}
-        </button>
-      ) : null}
-      {eligible ? (
-        <button type="button" className="btn btn--gold recap__cta recap__cta--wide" onClick={() => setRallyOpen(true)}>
-          <IconCap /> {vocab.term.comebackToken}
-          {quote.data?.deadline ? <span className="recap__until">until {formatDeadline(quote.data.deadline, timeZone)}</span> : null}
-        </button>
-      ) : win ? (
-        <button type="button" className="btn btn--quiet btn--small recap__cta" onClick={() => setCelebrate(true)}>
-          Replay
-        </button>
+      {eligible || canSuspend || win ? (
+        <div className="recap__actions">
+          {eligible ? (
+            <button type="button" className="btn btn--gold recap__cta" onClick={() => setRallyOpen(true)}>
+              <span className="recap__label">
+                <IconCap /> {vocab.term.comebackToken}
+              </span>
+              {until(quote.data?.deadline)}
+            </button>
+          ) : null}
+          {canSuspend ? (
+            <button type="button" className="btn recap__cta" onClick={() => setSuspendOpen(true)}>
+              <span className="recap__label">
+                <IconPause width={16} height={16} /> {vocab.suspension.action}
+              </span>
+              {until(suspension.data?.deadline)}
+            </button>
+          ) : null}
+          {win ? (
+            <button type="button" className="btn btn--quiet btn--small recap__cta recap__cta--replay" onClick={() => setCelebrate(true)}>
+              Replay
+            </button>
+          ) : null}
+        </div>
       ) : null}
       <RallySheet game={game} open={rallyOpen} onClose={() => setRallyOpen(false)} timeZone={timeZone} />
       {canSuspend ? <SuspendSheet game={game} open={suspendOpen} onClose={() => setSuspendOpen(false)} timeZone={timeZone} /> : null}
