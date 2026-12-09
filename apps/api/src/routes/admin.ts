@@ -9,6 +9,7 @@ import { ApiException, conflict, notFound, validationFailed } from '../errors';
 import { RateLimiter } from '../http/rateLimit';
 import type { AuthContext } from '../http/session';
 import { sha256 } from '../ids';
+import { adminSchema, runAdminQuery, runAdminQueryCsv } from '../services/adminQuery';
 import { verifyPassword } from '../services/passwords';
 import { route, type AnyRoute } from '../http/router';
 import { themeOf, isAdmin } from '../services/users';
@@ -72,6 +73,21 @@ export function adminRoutes(deps: Deps): AnyRoute[] {
         theme: themeOf(user),
       }));
       return { accounts };
+    }),
+
+    route('adminSchema', async ({ auth, now }) => {
+      await assertUnlocked(auth, 'GET /v1/admin/schema', now);
+      return adminSchema(deps.db);
+    }),
+
+    route('adminQuery', async ({ auth, body, now }) => {
+      await assertUnlocked(auth, 'POST /v1/admin/query', now);
+      return runAdminQuery(deps.db, body.sql, body.page, body.sort);
+    }),
+
+    route('adminQueryCsv', async ({ auth, body, now }) => {
+      await assertUnlocked(auth, 'POST /v1/admin/query/csv', now);
+      return runAdminQueryCsv(deps.db, body.sql, body.sort);
     }),
   ];
 }

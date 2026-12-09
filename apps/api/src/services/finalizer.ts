@@ -12,6 +12,7 @@
 // Each step is keyed by user + date (cursor, unique constraints, rebuild-from-rows
 // aggregates), so a re-run or a crash never double-grants or double-finalizes.
 
+import { pruneSignInLog } from './signInLog';
 import {
   addDays,
   calendarPosition,
@@ -195,6 +196,7 @@ export async function runFinalizer(deps: { db: Db; log: Logger }, now: Date): Pr
     .delete(sessions)
     .where(lt(sessions.expiresAt, now))
     .returning({ hash: sessions.idHash });
+  await pruneSignInLog(deps.db, now);
 
   // No zone is more than a day ahead of UTC, so a user whose cursor has reached the
   // UTC date has nothing due.

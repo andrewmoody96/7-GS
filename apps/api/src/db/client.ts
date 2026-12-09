@@ -83,6 +83,7 @@ export function databaseOptionsFromEnv(env: NodeJS.ProcessEnv, dataDir: string, 
 }
 
 const ALL_TABLES = [
+  'sign_in_requests',
   'reminder_sends',
   'push_subscriptions',
   'app_settings',
