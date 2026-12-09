@@ -186,20 +186,17 @@ function LastNightGame({ game, opponent, timeZone }: { game: GameSummaryDto; opp
   const rally = game.resultDetail === 'rally';
   const eligible = quote.data?.eligible === true;
   const canSuspend = suspension.data?.ok === true;
-  // Mockup switch (temporary): ?recap=b shows the score in the result tile.
-  const layout = new URLSearchParams(window.location.search).get('recap') === 'b' ? 'b' : 'a';
   const score = nd ? null : gameScore(game);
   const until = (deadline: string | null | undefined) =>
     deadline ? <span className="recap__until">until {formatDeadline(deadline, timeZone)}</span> : null;
   return (
-    <div className={`recap recap--${win ? 'win' : nd ? 'nd' : 'loss'} recap--${layout}`}>
+    <div className={`recap recap--${win ? 'win' : nd ? 'nd' : 'loss'}`}>
       <p className="recap__kicker">
         Last night · {vocab.gameLabel(game.gameNumber)} · {vocab.term.final}
       </p>
       <div className="recap__main">
         <div className="recap__stamp" aria-hidden="true">
           <span className="recap__result">{nd ? vocab.terms.noDecisionShort : game.result}</span>
-          {layout === 'b' && score ? <span className="recap__tilescore">{score}</span> : null}
         </div>
         <div className="recap__body">
           <p className="recap__vs">vs</p>
@@ -213,7 +210,7 @@ function LastNightGame({ game, opponent, timeZone }: { game: GameSummaryDto; opp
           </p>
           <p className="recap__detail">{nd ? vocab.terms.noDecision : game.resultDetail ? vocab.resultDetail[game.resultDetail] : ''}</p>
         </div>
-        {layout === 'a' && score ? (
+        {score ? (
           <p className="recap__score" aria-hidden="true">
             {score}
           </p>

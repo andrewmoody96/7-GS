@@ -332,9 +332,8 @@
   display: grid;
   place-items: center;
   align-content: center;
-  min-width: 44px;
+  width: 44px;
   height: 52px;
-  padding: 0 8px;
   border-radius: 8px;
   background: var(--tile);
   font-family: var(--font-display);
@@ -385,7 +384,7 @@
   color: var(--text-muted);
 }
 
-/* A: the score on the right, scoreboard style. */
+/* The score on the right, scoreboard style. */
 .recap__score {
   font-family: var(--font-display);
   font-weight: 700;
@@ -396,24 +395,6 @@
   border-radius: 8px;
   background: var(--tile);
   color: var(--chalk-100);
-}
-
-/* B: the score inside the result tile, under the letter. */
-.recap--b .recap__stamp {
-  width: 64px;
-  height: 60px;
-  gap: 2px;
-}
-
-.recap--b .recap__result {
-  font-size: 1.6rem;
-}
-
-.recap__tilescore {
-  font-size: 1rem;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
 }
 
 /* Rally Cap and Suspend share a row; whichever is there alone takes all of it. */
