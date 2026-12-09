@@ -201,8 +201,11 @@ function LastNightGame({ game, opponent, timeZone }: { game: GameSummaryDto; opp
         <p className="recap__detail">{game.resultDetail ? vocab.resultDetail[game.resultDetail] : ''}</p>
       </div>
       {canSuspend ? (
-        <button type="button" className="btn btn--quiet btn--small recap__cta" onClick={() => setSuspendOpen(true)}>
-          <IconPause width={16} height={16} /> {vocab.suspension.action}
+        <button type="button" className="btn btn--quiet btn--small recap__cta recap__cta--stack" onClick={() => setSuspendOpen(true)}>
+          <span className="recap__label">
+            <IconPause width={16} height={16} /> {vocab.suspension.action}
+          </span>
+          {suspension.data?.deadline ? <span className="recap__until">until {formatDeadline(suspension.data.deadline, timeZone)}</span> : null}
         </button>
       ) : null}
       {eligible ? (

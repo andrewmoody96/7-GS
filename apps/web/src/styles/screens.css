@@ -363,6 +363,20 @@
   justify-self: end;
 }
 
+/* Suspend game: the deadline sits under the label, so the score line keeps its room. */
+.recap__cta--stack {
+  flex-direction: column;
+  gap: 0;
+  padding-block: 4px;
+  line-height: 1.2;
+}
+
+.recap__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* The Rally Cap call to action takes a full row on phones. */
 .recap__cta--wide {
   grid-column: 1 / -1;

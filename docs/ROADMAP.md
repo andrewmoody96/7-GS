@@ -27,7 +27,8 @@ series. Twelve postseason badges in every tier, Finishing Strong among them.
 
 Also in 2.0: a bracket screen (Team → Playoffs), round names in each sport's words, a
 Playoff Trips counter beside the five titles, a steadier simulated league (a .600 season
-makes the playoffs about 85% of the time) and fresh opponents first in the schedule.
+makes the playoffs about 85% of the time), fresh opponents first in the schedule, and
+the deadline (until 11:59 AM) on Suspend game for last night’s loss, as Rally Cap has.
 Released as v2.0.0-beta. Plan and decisions: [GAME_DESIGN §8a](GAME_DESIGN.md#8a-playoffs-planned-for-20).
 
 ## Out of beta (after the first season wraps, about February 2027)
