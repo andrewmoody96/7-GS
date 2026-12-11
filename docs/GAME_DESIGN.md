@@ -139,9 +139,20 @@ editable. After the lock (a user-set time, or the first check-off, whichever com
 - Point values are copied onto the lineup entries, so later roster edits never
   rewrite history.
 
-**Day boundary.** Tasks must be checked off by 23:59:59 local time. Midnight starts the
-next game, so there is no grace period for tasks. The result becomes official 30 minutes
-later, so a check-off made at 11:58 p.m. on a weak connection still counts when it syncs.
+**Day boundary.** Tasks must be done by 23:59:59 local time. Midnight starts the next
+game, and last night's goes final then (since 1.4.5; before, 30 minutes later). A
+check-off made at 11:58 p.m. on a weak connection still counts when it syncs (late
+check-offs, below). "Local" is the account's zone, which follows the phone's unless it's
+set to a fixed one; a change applies from the next game.
+
+**Scorer's review** (since 1.4.5). Done before midnight but not tapped? The first time the
+app is open on the next calendar day (at midnight, if it's open then), a full screen lists
+last night's unchecked lineup tasks: "Did you finish any of these before midnight?" Those
+checked count for that game at 11:59:59 p.m., marked "Scorer's review" in the box score,
+and the game is worked out again like a late check-off (a Rally Cap rolled on a game that
+becomes a W is given back). It's offered once: answered (nothing checked counts too), it's
+gone, and it's gone anyway once that next day ends. Only last night's games, not earlier
+ones; not for a no-decision. Suspend game and the Rally Cap still work until noon.
 
 **Late check-offs.** Every check-off, uncheck and "partly done" carries the device's time
 when it happened, and offline ones are replayed in order with those times. One stamped

@@ -19,7 +19,7 @@
 | `packages/contracts` | Zod schemas for API requests/responses | One source of truth for types and runtime validation on both sides. |
 | Database | Postgres + Drizzle ORM | Relational data with strong constraints; date math in SQL when needed. |
 | Auth | Email magic link plus a 6-digit code in the same email (passkeys later) | No passwords. The code lets the iPhone Home Screen app sign in: links in email open Safari, which keeps a separate login. |
-| Jobs | One scheduled worker, every 15 min | Finalizes games 30 min after each user's local midnight (§5). |
+| Jobs | One scheduled worker, every 15 min | Finalizes games at each user's local midnight (§5); requests settle anything due first. |
 
 ## 2. Conventions
 
@@ -39,6 +39,7 @@
 | email | text unique | |
 | display_name | text | Used as the user's team name. |
 | timezone | text | IANA zone, e.g. `America/Chicago`. |
+| timezone_auto | bool | Default true: the app keeps `timezone` on the phone's zone. False = a fixed zone chosen in Settings. A change applies from the next game (games snapshot their zone). |
 | start_date | date | Sign-up date (local). Anchors the season calendar. |
 | default_lock_time | time null | Default "first pitch" lock time. Null = lock on first check-off only. |
 | created_at | timestamptz | |
@@ -150,6 +151,7 @@ Unique: `(season_id, number)`.
 | result_detail | enum null | `clean`, `short` (runs/min not met), `forfeit` (1 must-hit), `no_appeal` (2+), `rally` |
 | rally_deadline | timestamptz null | 11:59 local on the day after `played_date`. |
 | finalized_at | timestamptz null | |
+| reviewed_at | timestamptz null | When the Scorer's review was answered (migration 0022). |
 
 Unique: `(series_id, game_number)` and `(user_id, played_date, slot)`.
 
@@ -168,6 +170,7 @@ Unique: `(series_id, game_number)` and `(user_id, played_date, slot)`.
 | completed_client_at | timestamptz null | Device time of check-off (supports offline). |
 | completed_received_at | timestamptz null | Server receipt time. |
 | partial | bool | "Warning track" flag for a missed must-hit. |
+| checked_in_review | bool | Checked off in the Scorer's review the morning after; `completed_client_at` is then 23:59:59 on the game's day. |
 
 ### `il_holds`
 | Column | Type | Notes |
@@ -329,7 +332,8 @@ bodies are defined as Zod schemas in `packages/contracts`.
 ### Games
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/v1/today` | Today's game(s) with lineups and live scoreboard. |
+| GET | `/v1/today` | Today's game(s) with lineups and live scoreboard, and `review`: last night's Scorer's review while it's open (rules `needsReview`), else null. |
+| POST | `/v1/review` | `{ date, entryIds }`: answer the Scorer's review once. The entries (last night's unchecked lineup tasks only, else `400 VALIDATION_FAILED`) count for their game, which is worked out again; an empty list closes it too. Returns Today. Closed or answered: `409 NOT_ELIGIBLE` (`REVIEW_CLOSED`). |
 | GET | `/v1/games/:id` | Box score. |
 | PATCH | `/v1/games/:id/lineup` | Pre-lock edits: order, add/remove tasks, required flags. Runs to win is worked out from the new lineup (`rules.lineupThreshold`). |
 | POST | `/v1/games/:id/lock` | Lock manually (also happens automatically). |
