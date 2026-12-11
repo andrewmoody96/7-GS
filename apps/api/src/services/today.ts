@@ -7,6 +7,7 @@ import type { GameRow, UserRow } from '../db/schema';
 import { unauthorized } from '../errors';
 import { findSeriesByStart } from './calendar';
 import { catchUpUser, hasDueDate, lockedUserTx, prepareDay, syncAccount } from './finalizer';
+import { reviewView } from './review';
 import { gameViews, seriesView } from './views';
 
 /** Today's game(s), created and built lazily, with scheduled locks applied. */
@@ -60,5 +61,6 @@ export async function todayView(tx: Db, user: UserRow, now: Date): Promise<Today
     position,
     games: await gameViews(tx, user, rows, now),
     series: seriesRow ? await seriesView(tx, user, seriesRow, now) : null,
+    review: await reviewView(tx, user, now),
   };
 }

@@ -13,6 +13,7 @@ export * from './season';
 export * from './opponents';
 export * from './lineup';
 export * from './checkoff';
+export * from './review';
 export * from './week';
 export * from './suspension';
 export * from './injured';

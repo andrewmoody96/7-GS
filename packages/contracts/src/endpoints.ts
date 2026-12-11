@@ -112,6 +112,8 @@ export const endpoints = {
 
   // Games
   getToday: endpoint({ method: 'GET', path: '/v1/today', response: S.Today }),
+  /** Answer the Scorer's review (once): returns Today, with last night worked out again. */
+  submitReview: endpoint({ method: 'POST', path: '/v1/review', body: S.ReviewRequest, response: S.Today }),
   getGame: endpoint({ method: 'GET', path: '/v1/games/:gameId', response: S.Game }),
   patchLineup: endpoint({ method: 'PATCH', path: '/v1/games/:gameId/lineup', body: S.LineupPatch, response: S.Game }),
   lockGame: endpoint({ method: 'POST', path: '/v1/games/:gameId/lock', response: S.Game }),

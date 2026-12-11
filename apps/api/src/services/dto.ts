@@ -58,6 +58,7 @@ export function toEntryDto(entry: EntryRow): LineupEntryDto {
     carriedOver: entry.carriedOver,
     completedAt: iso(entry.completedClientAt),
     partial: entry.partial,
+    checkedInReview: entry.checkedInReview,
   };
 }
 

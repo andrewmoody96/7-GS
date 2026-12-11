@@ -111,6 +111,8 @@ export const Me = z.object({
   email: z.email(),
   displayName: z.string().min(1).max(40),
   timezone: TimeZone,
+  /** Follow the phone's time zone: the app updates `timezone` when the phone's changes. */
+  timezoneAuto: z.boolean(),
   startDate: LocalDate,
   /** First day of the Head Start, when the user chose to play before Opening Day. */
   headStartFrom: LocalDate.nullable(),
@@ -138,6 +140,7 @@ export const MePatch = z
   .object({
     displayName: z.string().trim().min(1).max(40),
     timezone: TimeZone,
+    timezoneAuto: z.boolean(),
     defaultLockTime: TimeOfDay.nullable(),
     theme: z.enum(THEMES),
     seenRelease: z.string().min(1).max(32),
@@ -282,6 +285,8 @@ export const LineupEntry = z.object({
   carriedOver: z.boolean(),
   completedAt: Instant.nullable(),
   partial: z.boolean(),
+  /** Checked off in the Scorer's review the morning after (it counts for its game's day). */
+  checkedInReview: z.boolean(),
 });
 
 export const RallyOddsBreakdown = z.object({
@@ -379,12 +384,29 @@ export const Series = z.object({
   games: z.array(GameSummary),
 });
 
+/**
+ * The Scorer's review: last night's final games with lineup tasks left unchecked, offered
+ * once the next day (rules.needsReview). Each game's unchecked lineup entries are the choices.
+ */
+export const Review = z.object({
+  /** The day the games were played (yesterday). */
+  date: LocalDate,
+  games: z.array(Game).min(1),
+});
+/** Answer the review: the entries done before midnight (none is an answer too). */
+export const ReviewRequest = z.object({
+  date: LocalDate,
+  entryIds: z.array(Id).max(100),
+});
+
 export const Today = z.object({
   date: LocalDate,
   position: CalendarPosition,
   /** 0 off-season, 1 normally, 2 on a doubleheader day. Ordered by slot. */
   games: z.array(Game),
   series: Series.nullable(),
+  /** Last night's Scorer's review, until it's answered or the day ends. */
+  review: Review.nullable(),
 });
 
 export const WeekSummary = z.object({
