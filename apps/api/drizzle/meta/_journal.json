@@ -155,6 +155,13 @@
       "when": 1796761218020,
       "tag": "0021_sign_in_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796969977121,
+      "tag": "0022_scorers_review",
+      "breakpoints": true
     }
   ]
 }

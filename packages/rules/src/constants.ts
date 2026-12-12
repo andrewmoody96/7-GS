@@ -49,7 +49,7 @@ export const LATE_CHECKOFF_UNTIL = '12:00';
  * before midnight on a slow connection still arrive. Tasks must still be
  * completed before midnight.
  */
-export const FINALIZE_SETTLE_MINUTES = 30;
+export const FINALIZE_SETTLE_MINUTES = 0;
 
 export const LIMITS = {
   taskNameMax: 80,

@@ -21,6 +21,8 @@ export interface UserRow {
   email: string;
   displayName: string;
   timezone: string;
+  /** Follow the phone's time zone; absent = yes. */
+  timezoneAuto?: boolean;
   startDate: LocalDate;
   /** First day of the Head Start; absent in worlds saved before it existed. */
   headStartFrom?: LocalDate | null;
@@ -104,6 +106,8 @@ export interface EntryRow {
   completedClientAt: string | null;
   completedReceivedAt: string | null;
   partial: boolean;
+  /** Checked off in the Scorer's review the morning after; absent = no. */
+  checkedInReview?: boolean;
 }
 
 export interface GameSnapshot {
@@ -137,6 +141,8 @@ export interface GameRow {
   resultDetail: ResultDetail | null;
   rallyDeadline: string | null;
   finalizedAt: string | null;
+  /** When the Scorer's review was answered; absent or null = it wasn't. */
+  reviewedAt?: string | null;
   entries: EntryRow[];
   /** Spots an Injured List stint vacated; activation puts the task back in them. */
   ilHolds: IlHoldRow[];

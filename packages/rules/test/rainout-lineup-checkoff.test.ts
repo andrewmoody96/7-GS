@@ -169,8 +169,8 @@ describe('check-offs and locking', () => {
     });
   });
 
-  it('finalizes 30 minutes after local midnight', () => {
-    expect(finalizeAfter('2026-10-05', tz).toISOString()).toBe('2026-10-06T05:30:00.000Z');
+  it('finalizes at local midnight', () => {
+    expect(finalizeAfter('2026-10-05', tz).toISOString()).toBe('2026-10-06T05:00:00.000Z');
   });
 
   it('locks at the earlier of the first check-off and the scheduled lock time', () => {

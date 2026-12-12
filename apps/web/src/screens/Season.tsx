@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApi, useCheckoffQueue } from '../app/context';
+import { deviceTimeZone } from '../app/hooks';
 import {
   forgetCachedMe,
   useClearAvatar,
@@ -16,7 +17,7 @@ import {
 import { errorMessage } from '../app/errors';
 import { getThemePref, setThemePref, type ThemePref } from '../app/theme';
 import { useNotify } from '../app/toast';
-import { Stepper } from '../components/Controls';
+import { Stepper, Switch } from '../components/Controls';
 import { IconChevronRight } from '../components/icons';
 import { PhotoCropSheet } from '../components/PhotoCropSheet';
 import { Sheet } from '../components/Sheet';
@@ -315,11 +316,8 @@ export function Clubhouse({ me }: { me: MeDto }) {
       </form>
       <TeamPhoto me={me} />
       <PasswordSettings me={me} />
+      <TimeZoneSettings me={me} />
       <dl className="facts">
-        <div>
-          <dt>Time zone</dt>
-          <dd>{me.timezone}</dd>
-        </div>
         <div>
           <dt>Default {vocab.term.lockedAt.toLowerCase()}</dt>
           <dd>{me.defaultLockTime ? formatTimeOfDay(me.defaultLockTime) : 'First check-off'}</dd>
@@ -386,6 +384,57 @@ export function Clubhouse({ me }: { me: MeDto }) {
  * Settings → Password (optional). With one, sign-in takes the email code or link plus the
  * password, so the email alone isn't enough. Admin pages need one.
  */
+/** Every zone the browser knows, for a fixed time zone; just the current one if it can't list them. */
+function timeZones(current: string): string[] {
+  try {
+    const all = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
+    return all.includes(current) ? all : [current, ...all];
+  } catch {
+    return [current];
+  }
+}
+
+/** Follow the phone's time zone (the default), or keep a fixed one, e.g. home time while travelling. */
+function TimeZoneSettings({ me }: { me: MeDto }) {
+  const updateMe = useUpdateMe();
+  const selectId = useId();
+  const device = deviceTimeZone();
+  return (
+    <div className="field">
+      <span className="field__label">Time zone</span>
+      <Switch
+        label="Use my phone’s time zone"
+        checked={me.timezoneAuto}
+        disabled={updateMe.isPending}
+        onChange={(on) => updateMe.mutate(on ? { timezoneAuto: true, timezone: device } : { timezoneAuto: false })}
+      />
+      {me.timezoneAuto ? (
+        <p className="fine">Now {me.timezone.replace(/_/g, ' ')}. When your phone’s changes, your next game uses it.</p>
+      ) : (
+        <>
+          <label className="sr-only" htmlFor={selectId}>
+            Fixed time zone
+          </label>
+          <select
+            id={selectId}
+            className="input"
+            value={me.timezone}
+            disabled={updateMe.isPending}
+            onChange={(e) => updateMe.mutate({ timezone: e.target.value })}
+          >
+            {timeZones(me.timezone).map((zone) => (
+              <option key={zone} value={zone}>
+                {zone.replace(/_/g, ' ')}
+              </option>
+            ))}
+          </select>
+          <p className="fine">Your days stay on this zone wherever your phone is. A change starts with your next game.</p>
+        </>
+      )}
+    </div>
+  );
+}
+
 function PasswordSettings({ me }: { me: MeDto }) {
   const setPassword = useSetPassword();
   const removePassword = useRemovePassword();

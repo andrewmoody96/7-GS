@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { getMockBackend } from '../api';
 import { isApiError } from '../api/client';
@@ -11,14 +11,15 @@ import { IconBasketball, IconHockey, IconPlus, IconSeason, IconSeries, IconToday
 import { Sheet } from '../components/Sheet';
 import { ErrorPanel } from '../components/States';
 import { formatDate, formatDayTime } from '../lib/format';
-import type { Theme } from '@7gs/rules';
+import { localDateOf, type Theme } from '@7gs/rules';
 import { activeTheme, applyTheme, vocab } from '../vocab';
 import { useApi, useCheckoffQueue, useQueuedOps } from './context';
 import { forgetCachedMe, invalidateGameDay, useMeQuery, useUpdateMe } from './queries';
 import { useNotify } from './toast';
-import { useNow } from './hooks';
+import { deviceTimeZone, useNow } from './hooks';
 import { TasksModalProvider, useTasksModal } from './tasksModal';
 import { WhatsNew } from '../components/WhatsNew';
+import { ScorersReview } from '../components/ScorersReview';
 import { TopMenu } from '../components/TopMenu';
 import { NewBadgeNotices } from '../screens/Badges';
 import { LATEST_RELEASE } from '../releaseNotes';
@@ -145,6 +146,7 @@ function TopBar() {
       <HowItWorksSheet open={helpOpen} onClose={closeHelp} />
       {me.data ? <WhatsNew seen={me.data.seenRelease} ready={welcomeStep === null && !helpOpen && !onSetup && !setupPending} /> : null}
       {me.data && !setupPending ? <NewBadgeNotices /> : null}
+      {me.data ? <ScorersReview ready={welcomeStep === null && !helpOpen && !onSetup && !setupPending} /> : null}
     </header>
   );
 }
@@ -253,6 +255,38 @@ function DemoBar() {
   );
 }
 
+/** At midnight (the account's), refetch the game day: last night goes final and its review opens. */
+function useDayRollover() {
+  const me = useMeQuery();
+  const qc = useQueryClient();
+  const now = useNow(30_000);
+  const zone = me.data?.timezone;
+  const day = zone ? localDateOf(now, zone) : null;
+  const previous = useRef(day);
+  useEffect(() => {
+    if (day && previous.current && day !== previous.current) invalidateGameDay(qc);
+    previous.current = day;
+  }, [day, qc]);
+}
+
+/**
+ * Keep the account on the phone's time zone unless it's set to a fixed one. A change
+ * applies from the next game: today's keeps the zone it started in. The demo keeps its own.
+ */
+function useFollowDeviceZone() {
+  const api = useApi();
+  const me = useMeQuery();
+  const updateMe = useUpdateMe();
+  const auto = me.data?.timezoneAuto ?? false;
+  const zone = me.data?.timezone;
+  const { mutate, isPending } = updateMe;
+  useEffect(() => {
+    if (api.mode !== 'http' || !auto || !zone || isPending) return;
+    const device = deviceTimeZone();
+    if (device !== zone) mutate({ timezone: device });
+  }, [api.mode, auto, zone, isPending, mutate]);
+}
+
 /** Replays queued check-offs when back online (http mode only). */
 function useOfflineSync() {
   const api = useApi();
@@ -294,6 +328,8 @@ export function AppShell() {
 
 function Shell() {
   useOfflineSync();
+  useDayRollover();
+  useFollowDeviceZone();
   const tasksModal = useTasksModal();
   return (
     <div className="app">

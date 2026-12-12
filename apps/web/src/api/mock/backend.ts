@@ -7,6 +7,7 @@ import {
   type EndpointName,
   type LineupPatchDto,
   type MePatchDto,
+  type ReviewRequestDto,
   type ResponseBody,
   type StarterPutDto,
   type TaskUpdateDto,
@@ -221,6 +222,7 @@ export class MockBackend {
       const patch = body as MePatchDto;
       if (patch.displayName !== undefined) w.user.displayName = patch.displayName;
       if (patch.timezone !== undefined) w.user.timezone = patch.timezone;
+      if (patch.timezoneAuto !== undefined) w.user.timezoneAuto = patch.timezoneAuto;
       if (patch.defaultLockTime !== undefined) w.user.defaultLockTime = patch.defaultLockTime;
       if (patch.theme !== undefined) w.user.theme = patch.theme;
       if (patch.seenRelease !== undefined) w.user.seenRelease = patch.seenRelease;
@@ -316,6 +318,7 @@ export class MockBackend {
 
     // ── Games ──
     getToday: ({ world, now }) => engine.toTodayDto(world(), now),
+    submitReview: ({ world, body, now }) => engine.submitReview(world(), this.env, body as ReviewRequestDto, now),
     getGame: ({ world, params, now }) => {
       const w = world();
       return engine.toGameDto(w, engine.findGame(w, params.gameId ?? ''), now);

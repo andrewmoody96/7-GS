@@ -24,6 +24,8 @@ import type {
   SuspensionQuoteDto,
   TaskDto,
   TodayDto,
+  ReviewDto,
+  ReviewRequestDto,
   WeekDto,
   WeekSummaryDto,
   AchievementsDto,
@@ -32,6 +34,8 @@ import type {
 } from '@7gs/contracts';
 import {
   addDays,
+  needsReview,
+  reviewCheckoffAt,
   buildLineup,
   calendarPosition,
   compareDates,
@@ -825,6 +829,7 @@ function toEntryDto(e: EntryRow): LineupEntryDto {
     pinchHitAt: e.pinchHitAt,
     carriedOver: e.carriedOver,
     completedAt: e.completedClientAt,
+    checkedInReview: e.checkedInReview ?? false,
     partial: e.partial,
   };
 }
@@ -1172,6 +1177,7 @@ export function toMeDto(world: UserWorld, now: Date): MeDto {
     hasPassword: user.hasPassword ?? false,
     setupDone: user.setupDone ?? true,
     timezone: user.timezone,
+    timezoneAuto: user.timezoneAuto ?? true,
     startDate: user.startDate,
     headStartFrom: headStartFrom(user),
     seasonStarts: user.seasonStarts ?? [],
@@ -1205,7 +1211,74 @@ export function toTodayDto(world: UserWorld, now: Date): TodayDto {
       .sort((a, b) => a.slot - b.slot)
       .map((g) => toGameDto(world, g, now)),
     series: series ? toSeriesDto(world, series) : null,
+    review: toReviewDto(world, now),
   };
+}
+
+// ── Scorer's review ──────────────────────────────────────────────────────────
+
+/** Last night's final games still waiting for their Scorer's review (rules.needsReview). */
+function pendingReview(world: UserWorld, now: Date): { date: LocalDate; games: GameRow[] } | null {
+  const today = todayOf(world, now);
+  const games = world.games
+    .filter((g) =>
+      needsReview(
+        {
+          ...g,
+          reviewedAt: g.reviewedAt ? new Date(g.reviewedAt) : null,
+          entries: g.entries.map((e) => ({ role: e.role, completed: e.completedClientAt !== null })),
+        },
+        today,
+      ),
+    )
+    .sort((a, b) => a.slot - b.slot);
+  return games.length > 0 ? { date: addDays(today, -1), games } : null;
+}
+
+function toReviewDto(world: UserWorld, now: Date): ReviewDto | null {
+  const pending = pendingReview(world, now);
+  return pending ? { date: pending.date, games: pending.games.map((g) => toGameDto(world, g, now)) } : null;
+}
+
+/** POST /review: count the chosen entries, work last night out again, and close the review. */
+export function submitReview(world: UserWorld, env: Env, body: ReviewRequestDto, now: Date): TodayDto {
+  const pending = pendingReview(world, now);
+  if (!pending || pending.date !== body.date) fail(409, 'NOT_ELIGIBLE', 'Last night’s Scorer’s review is closed.', 'REVIEW_CLOSED');
+  const offered = new Set(pending.games.flatMap((g) => g.entries.filter((e) => e.role === 'lineup' && !e.completedClientAt).map((e) => e.id)));
+  if (body.entryIds.some((id) => !offered.has(id))) {
+    fail(400, 'VALIDATION_FAILED', 'Only last night’s unchecked lineup tasks can be checked off here.');
+  }
+  for (const game of pending.games) {
+    const picks = game.entries.filter((e) => body.entryIds.includes(e.id));
+    if (picks.length > 0) {
+      const at = iso(reviewCheckoffAt(game.playedDate, world.user.timezone));
+      undoFinalEffects(world, game);
+      for (const e of picks) {
+        e.completedClientAt = at;
+        e.completedReceivedAt = iso(now);
+        e.checkedInReview = true;
+      }
+      const roll = world.rallyRolls.find((r) => r.gameId === game.id);
+      finalizeGame(world, env, game, new Date(game.finalizedAt ?? iso(now)));
+      if (roll && game.result === 'W') {
+        // Won after all: the Rally Cap wasn't needed, so it's given back.
+        world.rallyRolls = world.rallyRolls.filter((r) => r !== roll);
+        const token = world.rallyTokens.find((t) => t.id === roll.tokenId);
+        if (token) {
+          token.usedGameId = null;
+          token.usedAt = null;
+        }
+      } else if (roll) {
+        game.rallyDeadline = null;
+        if (roll.hit) {
+          game.result = 'W';
+          game.resultDetail = 'rally';
+        }
+      }
+    }
+    game.reviewedAt = iso(now);
+  }
+  return toTodayDto(world, now);
 }
 
 // ── Game day operations ──────────────────────────────────────────────────────

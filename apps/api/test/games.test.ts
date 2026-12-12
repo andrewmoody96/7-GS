@@ -59,6 +59,7 @@ describe('today', () => {
       position: { phase: 'preseason', seasonNumber: 1, openingDay: '2026-10-05', daysUntilOpeningDay: 2 },
       games: [],
       series: null,
+      review: null,
     });
     expect(await t.ok('getCurrentSeries', { token })).toBeNull();
     expect(await t.ok('getCurrentSeason', { token })).toMatchObject({ number: 1, status: 'upcoming', wins: 0 });
@@ -337,10 +338,11 @@ describe('check-offs', () => {
     const at = (name: string) => ({ gameId: game.id, entryId: entry(game, name).id });
     await t.ok('completeEntry', { token, params: at('Gym'), body: { clientAt: '2026-10-05T15:00:00Z' } });
 
-    // 12:10 a.m. Tuesday: the 11:58 p.m. check-off syncs late and still counts.
+    // 12:10 a.m. Tuesday: Monday went final at midnight, and the 11:58 p.m. check-off
+    // syncs late and still counts.
     t.at('2026-10-06', '00:10', CHICAGO);
     const synced = await t.ok('completeEntry', { token, params: at('Read'), body: { clientAt: '2026-10-06T04:58:00Z' } });
-    expect(synced).toMatchObject({ runs: 3, tasksDone: 2, status: 'live' });
+    expect(synced).toMatchObject({ runs: 3, tasksDone: 2, status: 'final', result: 'W' });
     // …but one made after midnight doesn't, and nothing can be undone any more.
     expect(
       await t.fails('completeEntry', { token, params: at('Dishes'), body: { clientAt: '2026-10-06T05:05:00Z' } }, 409),
@@ -352,7 +354,7 @@ describe('check-offs', () => {
     // Tuesday is already the new "today".
     expect((await t.ok('getToday', { token })).games[0]?.gameNumber).toBe(2);
 
-    // 12:30 a.m.: the finalizer closes Monday.
+    // 12:30 a.m.: the finalizer has nothing left to do for Monday.
     t.at('2026-10-06', '00:30', CHICAGO);
     await t.finalize();
     const final = await t.ok('getGame', { token, params: { gameId: game.id } });

@@ -54,23 +54,23 @@ async function play(t: TestApp, token: string, date: string, tz: string, names: 
   return game;
 }
 
-/** 12:30 a.m. local after `date`: the finalizer's settle time for that date. */
+/** 12:30 a.m. local after `date`: past the finalizer's settle time (midnight) for that date. */
 async function settle(t: TestApp, date: string, tz: string) {
   t.at(addDays(date, 1), '00:30', tz);
   return t.finalize();
 }
 
 describe('finalizer', () => {
-  it('finalizes 30 minutes after local midnight in America/Chicago', async () => {
+  it('finalizes at local midnight in America/Chicago', async () => {
     const t = new TestApp(env.db, '2026-10-02T15:00:00Z');
     const { token, ids } = await setupUser(t, 'chicago@example.com', CHICAGO);
     const monday = await play(t, token, '2026-10-05', CHICAGO, ['Gym', 'Read', 'Walk']);
 
-    t.at('2026-10-06', '00:29', CHICAGO);
+    t.at('2026-10-05', '23:59', CHICAGO);
     await t.finalize();
     expect((await t.ok('getGame', { token, params: { gameId: monday.id } })).status).toBe('live');
 
-    t.at('2026-10-06', '00:30', CHICAGO);
+    t.at('2026-10-06', '00:00', CHICAGO);
     expect(await t.finalize()).toMatchObject({ datesSettled: 1, failures: 0 });
     const final = await t.ok('getGame', { token, params: { gameId: monday.id } });
     expect(final).toMatchObject({
@@ -81,7 +81,7 @@ describe('finalizer', () => {
       tasksDone: 3,
       missedRequired: 0,
       rallyDeadline: null,
-      finalizedAt: '2026-10-06T05:30:00.000Z',
+      finalizedAt: '2026-10-06T05:00:00.000Z',
     });
 
     const tasks = Object.fromEntries((await t.ok('listTasks', { token })).tasks.map((x) => [x.id, x]));
@@ -97,9 +97,9 @@ describe('finalizer', () => {
     });
     expect(await t.ok('getCurrentSeries', { token })).toMatchObject({ number: 1, wins: 1, losses: 0, result: null });
 
-    // Tuesday's lineup was built at the start of Tuesday (by the 12:29 a.m. request).
+    // Tuesday's lineup was built at the start of Tuesday, when Monday settled.
     const [tuesday] = await env.db.select().from(games).where(eq(games.playedDate, '2026-10-06'));
-    expect(tuesday?.lineupBuiltAt?.toISOString()).toBe('2026-10-06T05:29:00.000Z');
+    expect(tuesday?.lineupBuiltAt?.toISOString()).toBe('2026-10-06T05:00:00.000Z');
   });
 
   it('finalizes each user at their own midnight (Asia/Tokyo vs America/Chicago)', async () => {
@@ -113,12 +113,12 @@ describe('finalizer', () => {
     t.at('2026-10-05', '09:00', CHICAGO);
     const chicagoGame = (await t.ok('getToday', { token: chicago.token })).games[0]!;
 
-    // Tokyo midnight is 15:00Z; its game settles at 15:30Z.
-    t.clock.set('2026-10-05T15:29:00Z');
+    // Tokyo midnight is 15:00Z, when its game settles.
+    t.clock.set('2026-10-05T14:59:00Z');
     await t.finalize();
     expect((await t.ok('getGame', { token: tokyo.token, params: { gameId: tokyoGame.id } })).status).toBe('live');
 
-    t.clock.set('2026-10-05T15:30:00Z');
+    t.clock.set('2026-10-05T15:00:00Z');
     await t.finalize();
     expect(await t.ok('getGame', { token: tokyo.token, params: { gameId: tokyoGame.id } })).toMatchObject({
       status: 'final',
@@ -129,7 +129,7 @@ describe('finalizer', () => {
       // Noon the next day in Tokyo.
       rallyDeadline: '2026-10-06T03:00:00.000Z',
     });
-    // It's 10:30 a.m. Monday in Chicago: that game is still on.
+    // It's 10 a.m. Monday in Chicago: that game is still on.
     expect((await t.ok('getGame', { token: chicago.token, params: { gameId: chicagoGame.id } })).status).toBe('scheduled');
     expect(await t.ok('getToday', { token: tokyo.token })).toMatchObject({ date: '2026-10-06' });
   });
@@ -250,9 +250,9 @@ describe('finalizer', () => {
     t.at('2026-10-05', '09:00', CHICAGO);
     const [game] = (await t.ok('getToday', { token })).games;
 
-    // Offline check-offs from 11:59 p.m. arrive just before the 12:30 a.m. settle time,
-    // while the finalizer runs at 12:30.
-    t.at('2026-10-06', '00:29', CHICAGO);
+    // Offline check-offs from 11:59 p.m. arrive just before the midnight settle time,
+    // while the finalizer runs at midnight.
+    t.at('2026-10-05', '23:59', CHICAGO);
     const settleAt = new Date(t.clock.now().getTime() + 60_000);
     const results = await Promise.all([
       ...game!.entries.map((e) =>
@@ -337,15 +337,15 @@ describe('finalizer', () => {
       ironManBonusHeld: false,
     });
 
-    // The 25-hour Sunday: its midnight is 06:00Z (CST), so it settles at 06:30Z.
+    // The 25-hour Sunday: its midnight is 06:00Z (CST), when it settles.
     const [sunday] = await env.db
       .select()
       .from(games)
       .where(and(eq(games.userId, userId), eq(games.playedDate, '2026-11-01')));
-    t.clock.set('2026-11-02T06:29:00Z');
+    t.clock.set('2026-11-02T05:59:00Z');
     await t.finalize();
     expect((await t.ok('getGame', { token, params: { gameId: sunday!.id } })).status).not.toBe('final');
-    t.clock.set('2026-11-02T06:30:00Z');
+    t.clock.set('2026-11-02T06:00:00Z');
     await t.finalize();
     expect((await t.ok('getGame', { token, params: { gameId: sunday!.id } })).status).toBe('final');
   });
@@ -413,6 +413,7 @@ describe('seasons and Review Week', () => {
       position: { phase: 'offseason', seasonNumber: 1, reviewWeek: true, nextSeasonStart: null },
       games: [],
       series: null,
+      review: null,
     });
     expect(await t.ok('getCurrentSeries', { token })).toBeNull();
     const reviewed = await t.ok('getCurrentSeason', { token });
