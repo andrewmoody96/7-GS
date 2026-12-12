@@ -6,6 +6,7 @@ import type {
   LineupPatchDto,
   MeDto,
   MePatchDto,
+  ReviewRequestDto,
   StarterPutDto,
   TaskUpdateDto,
   TodayDto,
@@ -872,6 +873,24 @@ export function useClearAvatar() {
     mutationFn: () => api.call('deleteAvatar'),
     onSuccess: (me) => qc.setQueryData(qk.me, me),
     onError: (error) => notify(errorMessage(error), 'error'),
+  });
+}
+
+/** Answer the Scorer's review: the reply is Today, with last night worked out again. */
+export function useSubmitReview() {
+  const api = useApi();
+  const qc = useQueryClient();
+  const notify = useNotify();
+  return useMutation({
+    mutationFn: (body: ReviewRequestDto) => api.call('submitReview', { body }),
+    onSuccess: (today) => {
+      qc.setQueryData(qk.today, today);
+      invalidateGameDay(qc);
+    },
+    onError: (error) => {
+      notify(errorMessage(error), 'error');
+      invalidateGameDay(qc);
+    },
   });
 }
 

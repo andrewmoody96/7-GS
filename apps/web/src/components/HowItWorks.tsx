@@ -141,6 +141,10 @@ export function HowItWorksSheet({ open, onClose }: { open: boolean; onClose: () 
         <li>
           <strong>{vocab.term.comebackToken}</strong>: a chance to flip a loss into a win the next morning.
         </li>
+        <li>
+          <strong>Scorer’s review</strong>: did it but forgot to check it off? The next morning, check off what you
+          finished before midnight. Once.
+        </li>
       </ul>
       <h3 className="howto__sub">Put it on your Home Screen</h3>
       <p>

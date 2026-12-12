@@ -15,6 +15,7 @@ export * from './playoffs';
 export * from './bracket';
 export * from './lineup';
 export * from './checkoff';
+export * from './review';
 export * from './week';
 export * from './suspension';
 export * from './injured';

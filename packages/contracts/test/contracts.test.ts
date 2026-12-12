@@ -90,6 +90,7 @@ describe('primitives and schemas', () => {
           carriedOver: false,
           completedAt: '2026-10-05T15:00:00.000Z',
           partial: false,
+          checkedInReview: false,
         },
       ],
       ilHolds: [{ taskId: uuid, taskName: 'Run', points: 2, required: true, role: 'lineup', position: 2 }],

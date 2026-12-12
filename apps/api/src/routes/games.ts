@@ -16,6 +16,7 @@ import { loadUserGame } from '../services/lineups';
 import { callRainout, rainoutQuote } from '../services/rainouts';
 import { rallyQuote, rollRally } from '../services/rally';
 import { suspendGame, suspensionQuote } from '../services/suspensions';
+import { submitReview } from '../services/review';
 import { inUserTx, todayView } from '../services/today';
 import { gameView, seriesView } from '../services/views';
 
@@ -30,6 +31,13 @@ export function gameRoutes(deps: Deps): AnyRoute[] {
   const { db } = deps;
   return [
     route('getToday', ({ auth, now }) => inUserTx(db, auth.user, now, (tx, user) => todayView(tx, user, now))),
+
+    route('submitReview', ({ auth, body, now }) =>
+      inUserTx(db, auth.user, now, async (tx, user) => {
+        await submitReview(tx, user, body, now);
+        return todayView(tx, user, now);
+      }),
+    ),
 
     route('getGame', ({ auth, params, now }) =>
       inUserTx(db, auth.user, now, async (tx, user) => gameView(tx, user, await loadUserGame(tx, user.id, params.gameId), now)),

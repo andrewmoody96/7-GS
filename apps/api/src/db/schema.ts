@@ -80,6 +80,8 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   displayName: text('display_name').notNull(),
   timezone: text('timezone').notNull(),
+  /** Follow the phone's time zone (the app updates `timezone` when it changes); false = a fixed zone. */
+  timezoneAuto: boolean('timezone_auto').notNull().default(true),
   startDate: localDate('start_date').notNull(),
   /** First day of the Head Start (playing before Opening Day); null = wait for Opening Day. */
   headStartFrom: localDate('head_start_from'),
@@ -384,6 +386,8 @@ export const games = pgTable(
     resultDetail: resultDetail('result_detail'),
     rallyDeadline: instant('rally_deadline'),
     finalizedAt: instant('finalized_at'),
+    /** When the Scorer's review (the morning after) was answered; null if it never was. */
+    reviewedAt: instant('reviewed_at'),
     createdAt: instant('created_at').notNull(),
   },
   (t) => [
@@ -434,6 +438,8 @@ export const lineupEntries = pgTable(
     completedClientAt: instant('completed_client_at'),
     completedReceivedAt: instant('completed_received_at'),
     partial: boolean('partial').notNull().default(false),
+    /** Checked off in the Scorer's review the morning after, not on the day. */
+    checkedInReview: boolean('checked_in_review').notNull().default(false),
   },
   (t) => [
     unique('lineup_entries_game_task_uq').on(t.gameId, t.taskId),

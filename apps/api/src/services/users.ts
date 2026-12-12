@@ -76,6 +76,7 @@ export async function meView(tx: Db, user: UserRow, now: Date): Promise<MeDto> {
     email: user.email,
     displayName: user.displayName,
     timezone: user.timezone,
+    timezoneAuto: user.timezoneAuto,
     startDate: user.startDate,
     headStartFrom: user.headStartFrom,
     seasonStarts: user.seasonStarts,
@@ -101,6 +102,7 @@ export async function updateMe(tx: Db, user: UserRow, patch: MePatchDto, now: Da
   const set: Partial<typeof users.$inferInsert> = {};
   if (patch.displayName !== undefined) set.displayName = patch.displayName;
   if (patch.timezone !== undefined) set.timezone = patch.timezone;
+  if (patch.timezoneAuto !== undefined) set.timezoneAuto = patch.timezoneAuto;
   if (patch.defaultLockTime !== undefined) set.defaultLockTime = patch.defaultLockTime;
   if (patch.theme !== undefined) set.theme = patch.theme;
   if (patch.seenRelease !== undefined) set.seenRelease = patch.seenRelease;

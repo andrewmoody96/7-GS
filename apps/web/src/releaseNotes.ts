@@ -9,7 +9,7 @@
 // - `id` only has to be new and stay the same.
 
 /** The version this build is. Bump with every release, fixes included. */
-export const APP_VERSION = '1.4.4-beta';
+export const APP_VERSION = '1.4.5-beta';
 
 /** How a version is shown in the app: "v1.1.0-beta". */
 export const versionLabel = (version: string) => `v${version}`;
@@ -56,6 +56,15 @@ export const RELEASES: readonly ReleaseNote[] = [
     added: ['Start your next season when you’re ready. Seasons no longer start on their own.'],
     improved: ['Standings show one table at a time, starting with your division. Tap your place up top to switch.'],
     patches: [
+      {
+        version: '1.4.5-beta',
+        fixed: [
+          'Scorer’s review: did something before midnight but forgot to check it off? The next morning, check it off once and it counts for last night.',
+          'Games go final at midnight, so last night’s card (and Suspend game) shows right away.',
+          'Your time zone follows your phone. Team & account settings can keep a fixed one.',
+          'Makeup games say “Makeup” instead of “M”.',
+        ],
+      },
       {
         version: '1.4.4-beta',
         fixed: [

@@ -228,10 +228,10 @@ describe('mock backend game day', () => {
       after.entries.find((e) => e.id === deepWork.id)?.completedAt,
     );
 
-    // Saturday 00:20: still settling; Saturday 01:00: final.
-    tick(5 * 60 * 60 * 1000 + 40 * 60 * 1000);
+    // Friday 11:50 p.m.: still live; Saturday 12:20 a.m.: final (games go final at midnight).
+    tick(5 * 60 * 60 * 1000 + 10 * 60 * 1000);
     expect((await api.call('getGame', { params: { gameId: game.id } })).status).toBe('live');
-    tick(40 * 60 * 1000);
+    tick(30 * 60 * 1000);
     const final = await api.call('getGame', { params: { gameId: game.id } });
     expect(final).toMatchObject({ status: 'final', result: 'W', resultDetail: 'clean', runs: 8 });
     // The one-off was done in a game that went final, so it retires.
@@ -781,3 +781,30 @@ describe('mock backend auth', () => {
     expect(task).toMatchObject({ name: 'Stretch', points: 1, status: 'active' });
   });
 });
+
+describe("mock backend Scorer's review", () => {
+  it('offers last night’s unchecked tasks once and works the game out again', async () => {
+    const { api } = setup('rally');
+    const today = await api.call('getToday');
+    const review = today.review!;
+    expect(review.date).toBe(addDaysTo(today.date, -1));
+    const game = review.games[0]!;
+    expect(game.result).toBe('L');
+    const open = game.entries.filter((e) => e.role === 'lineup' && e.completedAt === null);
+    expect(open.length).toBeGreaterThan(0);
+
+    const after = await api.call('submitReview', { body: { date: review.date, entryIds: open.map((e) => e.id) } });
+    expect(after.review).toBeNull();
+    const final = await api.call('getGame', { params: { gameId: game.id } });
+    expect(final).toMatchObject({ status: 'final', result: 'W' });
+    expect(final.entries.filter((e) => e.checkedInReview).map((e) => e.id).sort()).toEqual(open.map((e) => e.id).sort());
+
+    await expectApiError(api.call('submitReview', { body: { date: review.date, entryIds: [] } }), 'NOT_ELIGIBLE');
+  });
+});
+
+function addDaysTo(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
