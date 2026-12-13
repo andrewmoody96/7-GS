@@ -54,6 +54,9 @@ export default defineConfig({
         runtimeCaching: [
           {
             // DATA_MODEL §9: the day's game, the series and the roster stay readable offline.
+            // The saved copy answers only when the network fails, never because it's slow:
+            // the app treats whatever comes back as current, so a timeout fallback showed
+            // an old series (e.g. before a Scorer's review) until the next refetch.
             urlPattern: ({ url, request }) =>
               request.method === 'GET' &&
               url.origin === self.location.origin &&
@@ -61,7 +64,6 @@ export default defineConfig({
             handler: 'NetworkFirst',
             options: {
               cacheName: '7gs-api',
-              networkTimeoutSeconds: 4,
               expiration: { maxEntries: 16, maxAgeSeconds: 7 * 24 * 60 * 60 },
               cacheableResponse: { statuses: [200] },
             },
