@@ -58,6 +58,9 @@ describe("Scorer's review", () => {
     expect(entry(final, 'Gym').checkedInReview).toBe(false);
     expect(entry(final, 'Dishes').completedAt).toBeNull();
     expect(await t.ok('getCurrentSeason', { token })).toMatchObject({ wins: 1, losses: 0 });
+    const series = await t.ok('getCurrentSeries', { token });
+    expect(series).toMatchObject({ wins: 1, losses: 0 });
+    expect(series?.games.find((g) => g.id === game.id)).toMatchObject({ result: 'W', runs: 3 });
 
     // Once only.
     expect(await t.fails('submitReview', { token, body: { date: '2026-10-05', entryIds: [] } }, 409)).toMatchObject({
