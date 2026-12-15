@@ -1753,6 +1753,43 @@
   }
 }
 
+/* 2.0 race marks: x, y, z (clinched) and e (eliminated), before the nickname. */
+.standings__race {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  margin-right: 4px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 1px;
+}
+
+.standings__race--z {
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  box-shadow: inset 0 0 0 1px var(--gold-500);
+}
+
+.standings__race--e {
+  background: var(--surface-sunken);
+  color: var(--text-faint);
+}
+
+.standings__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 10px 0 0;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
 .standings__key {
   margin: 10px 0 0;
   font-size: 0.74rem;
@@ -1792,6 +1829,7 @@
 
 .seasonhist__titles {
   display: block;
+  grid-column: 2;
   margin-top: 2px;
   font-weight: 700;
   font-size: 0.8125rem;
@@ -2089,40 +2127,62 @@
   color: var(--text-muted);
 }
 
-/* ── Playoffs heads-up (until 2.0) ──────────────────────────────────────── */
+/* ── 2.0: the playoff round under Today's headline ─────────────────────── */
 
-.playoffs-banner {
+.postline {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   min-height: var(--tap);
   padding: 8px 12px;
   border: 1px solid var(--gold-500);
   border-radius: 12px;
-  background: var(--gold-300);
-  color: var(--ink-900);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  background: var(--gold-soft);
+  color: var(--text);
+  text-decoration: none;
 }
 
-.playoffs-banner svg {
+.postline--exhibition,
+.postline--undecided {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.postline > svg {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
+  color: var(--gold-text);
 }
 
-.playoffs-banner__title {
+.postline--exhibition > svg,
+.postline--undecided > svg {
+  color: var(--text-muted);
+}
+
+.postline__title {
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.playoffs-banner__go {
+.postline__seeds {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.postline__go {
+  display: inline-flex;
+  align-items: center;
   margin-left: auto;
   font-size: 13px;
   font-weight: 700;
@@ -2307,6 +2367,8 @@
 .screen--team .pace { order: 6; }
 .screen--team .goal,
 .screen--team .state { order: 7; }
+/* Standings: the Playoffs link stays right under your place. */
+.screen--team .standingsline--playoffs { order: 0; margin-top: 0; }
 
 /* ── Wide screens (iPad landscape, computers): side bar and two columns ──── */
 

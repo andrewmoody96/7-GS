@@ -209,6 +209,16 @@ export function useStandingsQuery(seasonId: string | null) {
   });
 }
 
+/** A 2.0 season's bracket (404 for a 1.x season), refreshed with the game day. */
+export function useBracketQuery(seasonId: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['standings', seasonId, 'bracket'],
+    queryFn: () => api.call('getBracket', { params: { seasonId: seasonId! } }),
+    enabled: seasonId !== null,
+  });
+}
+
 export function useCareerQuery() {
   const api = useApi();
   return useQuery({ queryKey: ['career'], queryFn: () => api.call('getCareer') });

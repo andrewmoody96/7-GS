@@ -14,7 +14,8 @@ import { formatDate, formatDayTime } from '../lib/format';
 import { localDateOf, type Theme } from '@7gs/rules';
 import { activeTheme, applyTheme, vocab } from '../vocab';
 import { useApi, useCheckoffQueue, useQueuedOps } from './context';
-import { forgetCachedMe, invalidateGameDay, useMeQuery, useUpdateMe } from './queries';
+import { forgetCachedMe, invalidateGameDay, useMeQuery, useTodayQuery, useUpdateMe } from './queries';
+import { isPostseason, weekName } from '../lib/playoffs';
 import { useNotify } from './toast';
 import { deviceTimeZone, useNow } from './hooks';
 import { TasksModalProvider, useTasksModal } from './tasksModal';
@@ -102,9 +103,11 @@ function TopBar() {
   const queued = useQueuedOps();
   const updateMe = useUpdateMe();
   const pos = me.data?.position;
+  // Weeks 10–12 of a 2.0 season go by the round's short name: "S1 · Conf. Semifinals".
+  const week = useTodayQuery().data?.series;
   const meta =
     pos?.phase === 'season'
-      ? `S${pos.seasonNumber} · ${vocab.seriesName(pos.seriesNumber)}`
+      ? `S${pos.seasonNumber} · ${week && week.number === pos.seriesNumber && isPostseason(week) ? weekName(week, 'short') : vocab.seriesName(pos.seriesNumber)}`
       : pos?.phase === 'preseason'
         ? vocab.term.preseason
         : pos?.phase === 'offseason'

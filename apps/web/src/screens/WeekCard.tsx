@@ -16,6 +16,7 @@ import { Sheet } from '../components/Sheet';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { formatDayTime, formatMonthDay, formatRange, formatTimeOfDay, gameScore, weekdayShort } from '../lib/format';
 import { benchOf, isNoDecision, lineupOf, pinchHitRaise } from '../lib/game';
+import { isPostseason, weekName } from '../lib/playoffs';
 import { vocab } from '../vocab';
 import { useTasksModal } from '../app/tasksModal';
 import { isLeaving } from '../lib/tasks';
@@ -158,7 +159,8 @@ function WeekView({
           <p className="weekbanner__title">
             {w.locked ? vocab.week.lockedTitle : vocab.week.planningTitle}
             <span className="weekbanner__range">
-              {vocab.seriesName(w.series.number)} · {formatRange(w.games[0]?.playedDate ?? w.startDate, w.endDate)}
+              {isPostseason(w.series) ? weekName(w.series) : vocab.seriesName(w.series.number)}
+              {isPostseason(w.series) ? ` · vs ${w.series.opponent.name}` : ''} · {formatRange(w.games[0]?.playedDate ?? w.startDate, w.endDate)}
             </span>
           </p>
           <p className="weekbanner__blurb">

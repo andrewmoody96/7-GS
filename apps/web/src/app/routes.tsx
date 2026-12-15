@@ -30,6 +30,7 @@ const QueryScreen = lazy(() => import('../screens/Query').then((m) => ({ default
 import { SetupScreen } from '../screens/Setup';
 import { AchievementsLabScreen, BadgesScreen } from '../screens/Badges';
 import { StandingsScreen } from '../screens/LeagueStandings';
+import { PlayoffsScreen } from '../screens/Playoffs';
 
 export function AppProviders({
   api,
@@ -86,6 +87,7 @@ export function AppRoutes() {
         />
         <Route path="team/badges" element={<BadgesScreen />} />
         <Route path="team/standings" element={<StandingsScreen />} />
+        <Route path="team/playoffs" element={<PlayoffsScreen />} />
         <Route path="team/badges/lab" element={<AchievementsLabScreen />} />
         {/* Old links from before Team (Film Room and Season). */}
         <Route path="film-room" element={<FilmRoomRedirect />} />

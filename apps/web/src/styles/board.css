@@ -210,6 +210,23 @@
   text-transform: uppercase;
 }
 
+/* 2.0 playoffs: each team's seed beside its name. */
+.board__seed {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--gold-500);
+  border-radius: 6px;
+  color: var(--gold-300);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
 .board__row--opp .board__team {
   color: var(--panel-muted);
 }

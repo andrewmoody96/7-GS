@@ -21,12 +21,11 @@ import {
 } from '../app/queries';
 import { Bench, SubsLog } from '../components/Bench';
 import { Chyron } from '../components/Chyron';
-import { IconCap, IconChevronRight, IconEdit, IconLock, IconPause, IconPlus, IconRain, IconStar } from '../components/icons';
+import { IconCap, IconChevronRight, IconTrophy, IconEdit, IconLock, IconPause, IconPlus, IconRain, IconStar } from '../components/icons';
 import { Jumbotron } from '../components/Jumbotron';
 import { Lineup } from '../components/Lineup';
 import { LineupEditor, type EditorState } from '../components/LineupEditor';
 import { PinchHitSheet } from '../components/PinchHitSheet';
-import { PlayoffsBanner } from '../components/PlayoffsBanner';
 import { RainoutSheet } from '../components/RainoutSheet';
 import { RallySheet } from '../components/RallySheet';
 import { Scoreboard, type BoardStatus } from '../components/Scoreboard';
@@ -48,6 +47,7 @@ import {
   statusOfSeries,
 } from '../lib/game';
 import { buzz } from '../lib/motion';
+import { isPostseason, isUndecided, seedsLine, seedTag, weekName } from '../lib/playoffs';
 import { vocab } from '../vocab';
 import { IlHolds } from '../components/IlHolds';
 
@@ -73,8 +73,8 @@ export function TodayScreen() {
   // phone, beside it on a wide screen.
   const top = (
     <>
-      <PlayoffsBanner />
       <TodayChyron data={data} />
+      <PostseasonLine series={data.series} />
       <LastNight series={data.series} date={data.date} timeZone={timeZone} />
       {games.length > 1 ? (
         <div className="dh-tabs" role="tablist" aria-label={vocab.term.doubleheader}>
@@ -148,6 +148,24 @@ function TodayChyron({ data }: { data: TodayDto }) {
   );
 }
 
+/** Weeks 10–12 of a 2.0 season: the round and seeds, opening the bracket. */
+function PostseasonLine({ series }: { series: SeriesDto | null }) {
+  if (!series || !isPostseason(series)) return null;
+  // Until last week's result is in for good (noon at the latest), the round isn't known either.
+  const undecided = isUndecided(series);
+  const detail = undecided ? 'To Be Determined' : seedsLine(series);
+  return (
+    <Link to="/team/playoffs" className={`postline postline--${series.kind}`}>
+      <IconTrophy aria-hidden="true" />
+      <span className="postline__title">{undecided ? 'Next opponent' : weekName(series)}</span>
+      {detail ? <span className="postline__seeds">{detail}</span> : null}
+      <span className="postline__go">
+        Bracket <IconChevronRight width={16} height={16} aria-hidden="true" />
+      </span>
+    </Link>
+  );
+}
+
 // ── Last night ───────────────────────────────────────────────────────────────
 
 function LastNight({ series, date, timeZone }: { series: SeriesDto | null; date: string; timeZone: string }) {
@@ -156,13 +174,30 @@ function LastNight({ series, date, timeZone }: { series: SeriesDto | null; date:
   return (
     <section className="lastnight" aria-label="Last night">
       {finals.map((g) => (
-        <LastNightGame key={g.id} game={g} opponent={series?.opponent.name ?? vocab.term.opponent} timeZone={timeZone} />
+        <LastNightGame
+          key={g.id}
+          game={g}
+          opponent={series?.opponent.name ?? vocab.term.opponent}
+          seeds={series?.kind === 'playoff' ? `${seedTag(series.yourSeed)} vs ${seedTag(series.opponentSeed)}` : null}
+          timeZone={timeZone}
+        />
       ))}
     </section>
   );
 }
 
-function LastNightGame({ game, opponent, timeZone }: { game: GameSummaryDto; opponent: string; timeZone: string }) {
+function LastNightGame({
+  game,
+  opponent,
+  seeds,
+  timeZone,
+}: {
+  game: GameSummaryDto;
+  opponent: string;
+  /** 2.0 playoffs: "(1) vs (4)". */
+  seeds: string | null;
+  timeZone: string;
+}) {
   const win = game.result === 'W';
   const nd = isNoDecision(game);
   const maybeRally = game.result === 'L' && game.missedRequired <= 1;
@@ -199,7 +234,7 @@ function LastNightGame({ game, opponent, timeZone }: { game: GameSummaryDto; opp
           <span className="recap__result">{nd ? vocab.terms.noDecisionShort : game.result}</span>
         </div>
         <div className="recap__body">
-          <p className="recap__vs">vs</p>
+          <p className="recap__vs">{seeds ?? 'vs'}</p>
           <p className="recap__line">
             <span className="sr-only">
               {win ? 'Win' : nd ? vocab.terms.noDecision : 'Loss'}, {score ?? ''} against{' '}
@@ -330,7 +365,15 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
     <div className="split split--today">
       <div className="split__b">
         {top}
-        <Scoreboard game={game} opponent={series?.opponent ?? null} teamName={teamName} status={status} ev={ev} note={note} />
+        <Scoreboard
+          game={game}
+          opponent={series?.opponent ?? null}
+          teamName={teamName}
+          status={status}
+          ev={ev}
+          note={note}
+          seeds={series?.kind === 'playoff' && series.yourSeed !== null && series.opponentSeed !== null ? { you: series.yourSeed, opponent: series.opponentSeed } : null}
+        />
         <Projection ev={ev} game={game} />
       </div>
       <article
@@ -529,7 +572,6 @@ function SpringTraining({ position }: { position: Extract<CalendarPosition, { ph
   return (
     <div className="screen screen--offday">
       <h1 className="sr-only">{vocab.tabs.today}</h1>
-      <PlayoffsBanner />
       <section className="board board--offday" aria-label={vocab.emptyStates.preseasonTitle}>
         <p className="board__eyebrow">{vocab.emptyStates.preseasonTitle}</p>
         <p className="board__big">Opening Day</p>
@@ -672,7 +714,6 @@ function ReviewWeek({ position, today }: { position: Offseason; today: LocalDate
   return (
     <div className="screen screen--offday">
       <h1 className="sr-only">{vocab.tabs.today}</h1>
-      <PlayoffsBanner />
       <section className="board board--offday" aria-label={position.reviewWeek ? vocab.emptyStates.offseasonTitle : 'Offseason'}>
         <p className="board__eyebrow">{position.reviewWeek ? vocab.emptyStates.offseasonTitle : 'Offseason'}</p>
         <p className="board__big">

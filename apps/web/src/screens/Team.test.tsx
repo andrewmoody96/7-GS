@@ -33,11 +33,11 @@ function renderAt(path: string, theme: Theme) {
 afterEach(() => applyTheme('baseball'));
 
 describe('Team', () => {
-  it('shows three buttons: Management, Team History and Settings', async () => {
+  it('shows Management, Playoffs (a 2.0 season), Team History and Settings', async () => {
     renderAt('/team', 'baseball');
     const nav = await screen.findByRole('navigation', { name: 'Team' });
     const titles = [...nav.querySelectorAll('strong')].map((el) => el.textContent);
-    expect(titles).toEqual(['Management', 'Team History', 'Settings']);
+    expect(titles).toEqual(['Management', 'Playoffs', 'Team History', 'Settings']);
   });
 
   it.each(['basketball', 'hockey'] as const)('calls it Coaching in %s', async (theme) => {

@@ -15,6 +15,7 @@ import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { Tile } from '../components/Tile';
 import { formatDate, formatMonthDay, formatRange, weekdayShort } from '../lib/format';
 import { situationKeys, statusOfSeries } from '../lib/game';
+import { isPostseason, seedsLine, weekName } from '../lib/playoffs';
 import { vocab } from '../vocab';
 import { ordinal } from './LeagueStandings';
 
@@ -97,7 +98,8 @@ export function SeriesView({ series: s, back }: { series: SeriesDto; back?: Reac
         </div>
         <h1 className="matchup__title">{s.opponent.name}</h1>
         <p className="matchup__meta">
-          {vocab.seriesName(s.number)} · {vocab.term.season} {s.seasonNumber} ·{' '}
+          {isPostseason(s) ? [weekName(s), seedsLine(s)].filter(Boolean).join(' · ') : vocab.seriesName(s.number)} · {vocab.term.season}{' '}
+          {s.seasonNumber} ·{' '}
           {formatRange(s.games[0]?.scheduledDate ?? s.startDate, s.endDate)}
         </p>
       </header>
@@ -207,6 +209,8 @@ const COUNTS_TOWARD = {
   other: 'Other conference: this series counts toward your league record only.',
 } as const;
 
+const POSTSEASON_COUNTS = 'Weeks 10–12 count toward your season record, not the standings.';
+
 /** The other team's season so far: record, place and splits. */
 function ScoutingReport({ series: s }: { series: SeriesDto }) {
   const seasons = useSeasonsQuery();
@@ -254,7 +258,7 @@ function ScoutingReport({ series: s }: { series: SeriesDto }) {
         </div>
       </dl>
       <p className="scout__line">
-        They play in the {scout.where}. {COUNTS_TOWARD[scout.rival]}
+        They play in the {scout.where}. {isPostseason(s) ? POSTSEASON_COUNTS : COUNTS_TOWARD[scout.rival]}
       </p>
     </section>
   );

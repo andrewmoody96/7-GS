@@ -26,6 +26,7 @@ import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { AllowanceChips, IlExplainer, TaskGroup, TaskSheet } from '../components/TaskViews';
 import { formatRange, formatTimeOfDay, formatWinPct, signed } from '../lib/format';
 import type { CareerDto, SeasonDto, SeriesSummaryDto } from '@7gs/contracts';
+import { historyWeekName, seedsLine, seedTag } from '../lib/playoffs';
 import { vocab } from '../vocab';
 import { Clubhouse, GoalCard, Pace, seasonStatItems, seasonStatusLabel, seasonTotals, StatGrid, Standings, type StatItem } from './Season';
 import { ordinal, TeamMark } from './LeagueStandings';
@@ -42,6 +43,7 @@ export const TEAM_SECTIONS = {
   rotation: 'Default Lineups',
   il: 'Injuries',
   history: 'Team History',
+  playoffs: 'Playoffs',
   settings: 'Settings',
 } as const;
 
@@ -114,9 +116,13 @@ export function TeamScreen() {
       {s && totals ? <Pace season={s} total={totals.total} /> : null}
       </div>
       <div className="split__b">
-      {s && totals ? <StatGrid items={seasonStatItems(s, totals.total, [badgesStat(badges), ...titleStats(career.data)])} /> : null}
+      {s && totals ? <StatGrid items={seasonStatItems(s, totals.total, [badgesStat(badges)])} /> : null}
+      <TitleGrid career={career.data} />
       <nav className="todo teamnav" aria-label={vocab.tabs.team}>
         <TeamLink to="/team/management" title={vocab.flavor.management} sub="This Week, Default Lineups and Injuries." />
+        {s?.format === 'playoffs' ? (
+          <TeamLink to="/team/playoffs" title={TEAM_SECTIONS.playoffs} sub="The bracket: seeds, rounds and who’s still in." />
+        ) : null}
         <TeamLink to="/team/history" title={TEAM_SECTIONS.history} sub="Past series and seasons, and your career stats." />
         <TeamLink to="/team/settings" title={TEAM_SECTIONS.settings} sub="Name, sport, look, reminders and account." />
       </nav>
@@ -234,13 +240,40 @@ function badgesStat(count: number | null): StatItem {
   return { label: 'Badges', value: count === null ? '–' : String(count), to: '/team/badges' };
 }
 
-/** Championships across every season, for the team stats. */
-function titleStats(c: CareerDto | undefined): StatItem[] {
-  return [
-    { label: 'Division titles', value: c ? String(c.divisionTitles) : '–' },
-    { label: 'Conference titles', value: c ? String(c.conferenceTitles) : '–' },
-    { label: 'League titles', value: c ? String(c.leagueTitles) : '–' },
+/**
+ * Titles across every season (GAME_DESIGN §8a): the regular season's three over the
+ * postseason's three. A championship above zero turns gold with a 🏆. 1.x conference and
+ * league titles count as Top Seeds and Best Records.
+ */
+export function TitleGrid({ career: c, label = 'Titles' }: { career: CareerDto | undefined; label?: string }) {
+  const tiles: { label: string; value: number | undefined; champ?: boolean }[] = [
+    { label: 'Division Titles', value: c?.divisionTitles },
+    { label: 'Top Seeds', value: c?.conferenceTitles },
+    { label: 'Best Records', value: c?.leagueTitles },
+    { label: 'Playoff Trips', value: c?.playoffTrips },
+    { label: 'Conf. Champs', value: c?.conferenceChamps, champ: true },
+    { label: 'League Champs', value: c?.leagueChamps, champ: true },
   ];
+  return (
+    <dl className="statgrid titlegrid" aria-label={label}>
+      {tiles.map((t) => {
+        const gold = t.champ === true && (t.value ?? 0) > 0;
+        return (
+          <div key={t.label} className={`stat${gold ? ' stat--gold' : ''}`}>
+            <dt>{t.label}</dt>
+            <dd>
+              {gold ? (
+                <span className="stat__trophy" aria-hidden="true">
+                  🏆{' '}
+                </span>
+              ) : null}
+              {t.value === undefined ? '–' : String(t.value)}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
 }
 
 /** "Wichita Falls Whenevers" → "Whenevers". */
@@ -441,7 +474,6 @@ function CareerCard({ career: c }: { career: CareerDto }) {
     [vocab.terms.longestWinStreak, String(c.longestWinStreak)],
     [vocab.terms.rallyWins, String(c.rallyWins)],
     [vocab.terms.runDifferential, signed(c.displayDifferential)],
-    ...titleStats(c).map((x): [string, string] => [x.label, x.value]),
   ];
   return (
     <section className="card career" aria-labelledby="career-title">
@@ -466,8 +498,20 @@ function CareerCard({ career: c }: { career: CareerDto }) {
           </div>
         ))}
       </dl>
+      <TitleGrid career={c} />
     </section>
   );
+}
+
+/** A season's titles and playoff run, as its history line shows them. */
+export function seasonHonors(s: SeasonDto): string[] {
+  const p = s.playoffs;
+  return [
+    s.titles?.division ? 'Division title' : null,
+    s.titles?.conference ? 'Top Seed' : null,
+    s.titles?.league ? 'Best Record' : null,
+    p?.leagueChampion ? 'League Champions' : p?.conferenceChampion ? 'Conference Champions' : p?.qualified ? `Playoffs (#${p.seed} seed)` : null,
+  ].filter((x): x is string => x !== null);
 }
 
 const STATUS_WORD: Record<SeasonDto['status'], string> = {
@@ -491,23 +535,18 @@ function SeasonHistory({ season: s, defaultOpen }: { season: SeasonDto; defaultO
             {STATUS_WORD[s.status]} · {formatRange(s.startDate, s.playEndDate)} · {vocab.terms.seriesRecord} {s.seriesWon}–{s.seriesLost}
             {s.winGoal !== null ? ` · Goal ${s.winGoal}` : ''}
           </span>
-          {s.titles?.division || s.titles?.conference || s.titles?.league ? (
-            <span className="seasonhist__titles">
-              🏆{' '}
-              {[
-                s.titles.division ? 'Division champions' : null,
-                s.titles.conference ? 'Conference champions' : null,
-                s.titles.league ? 'League champions' : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          ) : null}
+          {seasonHonors(s).length > 0 ? <span className="seasonhist__titles">🏆 {seasonHonors(s).join(' · ')}</span> : null}
         </summary>
         {series.isPending && open ? <p className="loading-line">Loading series…</p> : null}
         {open ? (
           <p className="seasonhist__standings">
             <Link to={`/team/standings?season=${s.id}`}>Standings</Link>
+            {s.format === 'playoffs' ? (
+              <>
+                {' · '}
+                <Link to={`/team/playoffs?season=${s.id}`}>Playoffs</Link>
+              </>
+            ) : null}
           </p>
         ) : null}
         {series.data ? (
@@ -536,7 +575,8 @@ function SeriesRow({ series: x }: { series: SeriesSummaryDto }) {
     <Link to={`/team/history/series/${x.id}`} className={`todo__item seriesrow seriesrow--${x.result ?? 'open'}`}>
       <span>
         <strong>
-          {vocab.seriesName(x.number)} · vs {x.opponent.name}
+          {historyWeekName(x)} · vs {seedsLine(x) ? `${seedTag(x.opponentSeed)} ` : ''}
+          {x.opponent.name}
         </strong>
         <small>
           {formatRange(x.startDate, x.endDate)}

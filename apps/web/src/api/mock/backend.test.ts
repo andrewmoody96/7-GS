@@ -62,6 +62,7 @@ describe('mock backend seeds', () => {
     for (const game of today.games) await api.call('getGame', { params: { gameId: game.id } });
     if (series) await api.call('getSeries', { params: { seriesId: series.id } });
     if (season) await api.call('getSeason', { params: { seasonId: season.id } });
+    if (season) await api.call('getBracket', { params: { seasonId: season.id } });
   });
 
   it('deletes the signed-in account after the email is typed to confirm', async () => {
@@ -800,6 +801,47 @@ describe("mock backend Scorer's review", () => {
     expect(final.entries.filter((e) => e.checkedInReview).map((e) => e.id).sort()).toEqual(open.map((e) => e.id).sort());
 
     await expectApiError(api.call('submitReview', { body: { date: review.date, entryIds: [] } }), 'NOT_ELIGIBLE');
+  });
+});
+
+describe('mock backend 2.0 playoffs', () => {
+  it('plays the demo as a 2.0 season: week 10 is a seeded Conference Semifinal', async () => {
+    const { api } = setup('midseason');
+    const series = (await api.call('getCurrentSeries'))!;
+    expect(series).toMatchObject({ number: 10, kind: 'playoff', round: 'semifinal' });
+    expect(series.yourSeed! + series.opponentSeed!).toBe(5);
+    const season = (await api.call('getCurrentSeason'))!;
+    expect(season.format).toBe('playoffs');
+    expect(season.playoffs).toMatchObject({ qualified: true, seed: series.yourSeed, outIn: null });
+    expect(season.titles).not.toBeNull();
+    const standings = await api.call('getStandings', { params: { seasonId: season.id } });
+    expect(standings).toMatchObject({ format: 'playoffs', complete: true });
+    expect(standings.league.find((r) => r.you)?.mark).toMatch(/[xyz]/);
+    const bracket = await api.call('getBracket', { params: { seasonId: season.id } });
+    expect(bracket.status).toBe('playoffs');
+    expect(bracket.semifinals.filter((x) => x.yours)).toHaveLength(1);
+    expect(bracket.player).toMatchObject({ qualified: true, alive: true });
+    const career = await api.call('getCareer');
+    expect(career.playoffTrips).toBe(1);
+  });
+
+  it('reads To Be Determined until last week is final for good, then follows the bracket', async () => {
+    const { api, tick } = setup('midseason');
+    const week10 = (await api.call('getCurrentSeries'))!;
+    // Friday 18:40 → Monday 08:00 of week 11; week 10's last games go final unplayed.
+    tick(2 * DAY + 13 * 3_600_000 + 20 * 60_000);
+    const monday = (await api.call('getCurrentSeries'))!;
+    expect(monday).toMatchObject({ number: 11, kind: 'undecided', round: 'conferenceFinal', opponent: { name: 'To Be Determined' } });
+    // Sunday's Scorer's review, answered with nothing: still open until noon (Rally Cap).
+    const review = (await api.call('getToday')).review;
+    if (review) await api.call('submitReview', { body: { date: review.date, entryIds: [] } });
+    expect((await api.call('getCurrentSeries'))!.kind).toBe('undecided');
+    // Noon: the Rally Cap window on Sunday's game closes, and week 11 is drawn.
+    tick(4 * 3_600_000 + 60_000);
+    const noon = (await api.call('getCurrentSeries'))!;
+    const won = (await api.call('getSeries', { params: { seriesId: week10.id } })).result === 'won';
+    expect(noon.kind).toBe(won ? 'playoff' : 'exhibition');
+    expect(noon.opponent.name).not.toBe('To Be Determined');
   });
 });
 

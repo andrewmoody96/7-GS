@@ -1605,6 +1605,20 @@ button.cell:hover {
   font-variant-numeric: tabular-nums;
 }
 
+/* 2.0 titles: two rows of three; a championship above zero turns gold. */
+.titlegrid {
+  margin-top: 8px;
+}
+
+.stat--gold {
+  border-color: var(--gold-500);
+  background: var(--gold-soft);
+}
+
+.stat--gold dt {
+  color: var(--gold-text);
+}
+
 .pace {
   display: grid;
   gap: 12px;
@@ -2070,4 +2084,329 @@ button.cell:hover {
 .runstowin__line strong {
   font-family: var(--font-display);
   font-size: 1.5rem;
+}
+
+/* ── 2.0: Team → Playoffs, the bracket ──────────────────────────────────── */
+
+.bracket {
+  display: grid;
+  gap: 12px;
+}
+
+@media (min-width: 900px) {
+  .screen--playoffs {
+    max-width: 1100px;
+  }
+
+  .bracket {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bracket__league {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: min(100%, 420px);
+  }
+}
+
+.bracket__you {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+}
+
+.bracket__you.is-champ {
+  border-color: var(--gold-500);
+  background: var(--gold-soft);
+}
+
+.bracket__youtitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.bracket__yousub {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.bracket__conf {
+  padding: 12px;
+}
+
+.bracket__conf.is-yours {
+  border-color: var(--border-strong);
+}
+
+.bracket__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bracket__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bracket__tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* Semifinals on the left, joined to the Final on the right. */
+.bracket__rounds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 0;
+  row-gap: 4px;
+}
+
+.bracket__round {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.bracket__round--final {
+  grid-column: 3;
+}
+
+.bracket__col {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bracket__col--final {
+  align-content: center;
+}
+
+.bracket__join {
+  position: relative;
+}
+
+.bracket__join::before {
+  content: '';
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: 0;
+  width: 7px;
+  border: 2px solid var(--border-strong);
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+}
+
+.bracket__join::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 1px);
+  left: 7px;
+  right: 0;
+  border-top: 2px solid var(--border-strong);
+}
+
+.bracket__series {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+}
+
+.bracket__series.is-yours {
+  border: 2px solid var(--accent);
+  padding: 3px;
+}
+
+.bracket__series--tbd,
+.bracket__series--projected {
+  border-style: dashed;
+}
+
+.bracket__teams {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bracket__team {
+  display: grid;
+  grid-template-columns: 14px 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+.bracket__team.is-you {
+  background: var(--accent-soft);
+}
+
+.bracket__team.is-out {
+  opacity: 0.55;
+}
+
+.bracket__team.bracket__team--tbd {
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--text-faint);
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+.bracket__seed {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.bracket__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  font-family: var(--font-display);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.bracket__mark--you {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+}
+
+.bracket__name {
+  display: grid;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.bracket__name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A phone keeps the names whole: the color marks give way. */
+@media (max-width: 440px) {
+  .bracket__team {
+    grid-template-columns: 12px minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+
+  .bracket__conf .bracket__mark {
+    display: none;
+  }
+
+  .bracket__conf {
+    padding: 12px 10px;
+  }
+}
+
+.bracket__name small {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.bracket__team.is-won .bracket__name {
+  color: var(--win);
+}
+
+.bracket__wins {
+  min-width: 14px;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.bracket__note {
+  margin: 0;
+  padding: 0 4px 2px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.bracket__series.is-yours .bracket__note {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* The League Championship: scoreboard green, below both conferences. */
+.bracket__league {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px 14px 18px;
+}
+
+.bracket__league .bracket__series {
+  width: min(100%, 320px);
+  border-color: var(--panel-edge);
+  background: var(--panel-2);
+  color: var(--panel-text);
+}
+
+.bracket__league .bracket__series.is-yours {
+  border-color: var(--gold-500);
+}
+
+.bracket__league .bracket__seed,
+.bracket__league .bracket__note,
+.bracket__league .bracket__name small {
+  color: var(--panel-muted);
+}
+
+.bracket__league .bracket__team.is-you {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.bracket__league .bracket__team.is-won .bracket__name {
+  color: var(--gold-300);
+}
+
+.bracket__league .bracket__team--tbd {
+  color: var(--panel-muted);
+}
+
+.bracket__champs {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold-300);
 }

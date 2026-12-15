@@ -48,6 +48,8 @@ describe('Scouting report', () => {
     const series = await api.call('getCurrentSeries');
     expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent(series!.opponent.name);
     for (const label of ['Their record', 'Their place', 'Their division', 'Their conference']) expect(within(card).getByText(label)).toBeInTheDocument();
-    expect(within(card).getByText(/^They play in the /)).toHaveTextContent(/counts toward your/);
+    // The demo's week 10 is a playoff series: it counts toward the season record only.
+    expect(series!.kind).toBe('playoff');
+    expect(within(card).getByText(/^They play in the /)).toHaveTextContent(/count toward your season record, not the standings/);
   });
 });
