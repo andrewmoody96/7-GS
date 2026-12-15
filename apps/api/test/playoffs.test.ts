@@ -167,7 +167,8 @@ describe('2.0: next week follows last week until it settles', () => {
     const week11 = addDays(week10, 7);
     t.at(week11, '08:00', CHICAGO);
     const morning = await t.ok('getToday', { token });
-    expect(morning.series).toMatchObject({ number: 11, kind: 'exhibition', round: 'conferenceFinal' });
+    // Lost at midnight, but that can still change this morning: next week reads TBD.
+    expect(morning.series).toMatchObject({ number: 11, kind: 'undecided', round: 'conferenceFinal', opponent: { name: 'To be decided' } });
     expect(morning.review?.date).toBe(addDays(week11, -1));
 
     // Game 7 was done before midnight after all.
@@ -178,6 +179,28 @@ describe('2.0: next week follows last week until it settles', () => {
     const bracket = await t.ok('getBracket', { token, params: { seasonId: season.id } });
     expect(bracket.semifinals.find((x) => x.yours)).toMatchObject({ highWins: 4, lowWins: 3, winner: 'high' });
     expect(bracket.player.alive).toBe(true);
+  }, 60_000);
+
+  it('a Game 7 loss that stands: TBD until noon, then Exhibition', async () => {
+    const p = await player('game7-lost@example.com', '2027-01-06T15:00:00Z');
+    const { t, token } = p;
+    const opening = '2027-01-11' as LocalDate;
+    const week10 = addDays(opening, 63);
+    await play(p, opening, 63, () => true);
+    await play(p, week10, 7, (date) => date < addDays(week10, 3));
+
+    const week11 = addDays(week10, 7);
+    t.at(week11, '08:00', CHICAGO);
+    const morning = await t.ok('getToday', { token });
+    // Nothing more was done: the review closes, but noon (Rally Cap, Suspend game) is still to come.
+    const answered = await t.ok('submitReview', { token, body: { date: morning.review!.date, entryIds: [] } });
+    expect(answered.series).toMatchObject({ kind: 'undecided' });
+    t.at(week11, '11:59', CHICAGO);
+    expect((await t.ok('getToday', { token })).series).toMatchObject({ kind: 'undecided' });
+    t.at(week11, '12:00', CHICAGO);
+    const afternoon = await t.ok('getToday', { token });
+    expect(afternoon.series).toMatchObject({ number: 11, kind: 'exhibition', yourSeed: null });
+    expect(afternoon.series!.opponent.name).not.toBe('To be decided');
   }, 60_000);
 });
 

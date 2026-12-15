@@ -13,6 +13,10 @@
 import type { BracketDto, BracketSeriesDto, BracketTeamDto } from '@7gs/contracts';
 import {
   addDays,
+  localDateOf,
+  needsReview,
+  rallyDeadline,
+  SERIES_LENGTH,
   CONFERENCE_ABBREVIATIONS,
   CONFERENCE_NAMES,
   leagueSeedFor,
@@ -37,6 +41,8 @@ import type { Db } from '../db/client';
 import { games, series, users, type SeasonRow, type SeriesKind, type SeriesRow, type UserRow } from '../db/schema';
 import { notFound } from '../errors';
 import { ensureLeague, type LeagueTeamRow } from './league';
+import { gameTimeZone, loadEntries } from './lineups';
+import { seriesGames } from './standings';
 import { daysSettled, standingsGames } from './leagueStandings';
 
 type PlayoffsUser = SeasonAnchor & Pick<UserRow, 'playoffsFromSeason' | 'playoffsFromSeries'>;
@@ -101,11 +107,12 @@ export async function postseasonAssignment(
   user: UserRow,
   season: SeasonRow,
   seriesNumber: number,
-  picture?: SeasonPlayoffs | null,
+  now: Date,
 ): Promise<PostseasonAssignment> {
   const undecided: PostseasonAssignment = { kind: 'undecided', team: null, yourSeed: null, opponentSeed: null };
   const round = roundOf(seriesNumber);
-  const p = picture === undefined ? await seasonPlayoffsOf(tx, user, season, { race: false }) : picture;
+  if (!round || !(await lastWeekSettled(tx, user, season, seriesNumber, now))) return undecided;
+  const p = await seasonPlayoffsOf(tx, user, season, { race: false });
   if (!round || !p?.bracket) return undecided;
   const opponent = postseasonOpponent(p.bracket, round, {
     leagueSeed: leagueSeedFor(user.id),
@@ -116,6 +123,44 @@ export async function postseasonAssignment(
   const team = (await ensureLeague(tx, user)).find((t) => t.slot === opponent.slot);
   if (!team) throw new Error(`League team ${opponent.slot} missing for ${user.id}`);
   return { kind: opponent.kind, team, yourSeed: opponent.yourSeed, opponentSeed: opponent.opponentSeed };
+}
+
+/**
+ * Whether last week's result is in for good, so next week's opponent can be shown (until
+ * then it reads "To be decided"). Results only ever move the player's way: a late
+ * check-off or the Scorer's review can turn an L into a W, a W never becomes an L. So a
+ * playoff series won, or a week of Exhibition (already out), is settled at once. Otherwise
+ * every game must be final and past what could still change it: noon the next day (late
+ * check-offs, Rally Cap, Suspend game) and the Scorer's review while it's still on offer.
+ * Week 10 waits for all of week 9: a late W can change the seeds.
+ */
+async function lastWeekSettled(tx: Db, user: UserRow, season: SeasonRow, seriesNumber: number, now: Date): Promise<boolean> {
+  const [prev] = await tx
+    .select()
+    .from(series)
+    .where(and(eq(series.seasonId, season.id), eq(series.number, seriesNumber - 1)));
+  if (!prev) return false;
+  if (prev.number > REGULAR_SERIES && (prev.kind === 'exhibition' || (prev.kind === 'playoff' && prev.result === 'won'))) {
+    return true;
+  }
+  const rows = await seriesGames(tx, prev.id);
+  if (rows.length < SERIES_LENGTH || rows.some((g) => g.status !== 'final')) return false;
+  const open = rows.filter((g) => g.result !== 'W');
+  if (open.some((g) => now.getTime() < rallyDeadline(g.playedDate, gameTimeZone(g, user)).getTime())) return false;
+  // The Scorer's review, while it's offered (rules needsReview).
+  const today = localDateOf(now, user.timezone);
+  const unanswered = open.filter((g) => g.reviewedAt === null && g.playedDate === addDays(today, -1));
+  if (unanswered.length === 0) return true;
+  const entries = await loadEntries(
+    tx,
+    unanswered.map((g) => g.id),
+  );
+  return !unanswered.some((g) =>
+    needsReview(
+      { ...g, entries: entries.filter((e) => e.gameId === g.id).map((e) => ({ ...e, completed: e.completedClientAt !== null })) },
+      today,
+    ),
+  );
 }
 
 /** The columns a series row takes for an assignment. */
@@ -135,9 +180,15 @@ export function assignmentColumns(a: PostseasonAssignment) {
  * Bring an open playoff week (series 10–12 of a 2.0 season) in line with the bracket.
  * An Exhibition already drawn stays as it is; anything else follows the bracket.
  */
-export async function settlePostseasonSeries(tx: Db, user: UserRow, season: SeasonRow, row: SeriesRow): Promise<SeriesRow> {
+export async function settlePostseasonSeries(
+  tx: Db,
+  user: UserRow,
+  season: SeasonRow,
+  row: SeriesRow,
+  now: Date,
+): Promise<SeriesRow> {
   if (row.number <= REGULAR_SERIES || row.closedAt || !isPlayoffSeason(user, season.number)) return row;
-  const a = await postseasonAssignment(tx, user, season, row.number);
+  const a = await postseasonAssignment(tx, user, season, row.number, now);
   if (a.kind === 'exhibition' && row.kind === 'exhibition') return row;
   const same =
     a.kind === row.kind &&

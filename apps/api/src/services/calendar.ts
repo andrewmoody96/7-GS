@@ -125,7 +125,7 @@ export async function ensureSeries(
   const existing = await findSeriesByStart(tx, user.id, startDate);
   if (existing) {
     // 2.0: a playoff week follows the bracket; a week drawn before 2.0 takes its 2.0 opponent.
-    if (playoffWeek) return settlePostseasonSeries(tx, user, season, existing);
+    if (playoffWeek) return settlePostseasonSeries(tx, user, season, existing, now);
     if (existing.opponentSlot !== null || number < 1 || !isPlayoffSeason(user, season.number)) return existing;
     const team = opponentFor(await ensureLeague(tx, user), user.id, season.number, number, playoffsFromOf(user));
     return redrawConvertedSeries(tx, user, season, existing, team);
@@ -133,7 +133,7 @@ export async function ensureSeries(
   // From the player's league: on the season's schedule (services/league), or the bracket.
   let opponent;
   if (playoffWeek) {
-    opponent = assignmentColumns(await postseasonAssignment(tx, user, season, number));
+    opponent = assignmentColumns(await postseasonAssignment(tx, user, season, number, now));
   } else {
     const team = opponentFor(await ensureLeague(tx, user), user.id, season.number, number, playoffsFromOf(user));
     opponent = { opponentName: team.name, opponentColors: [...team.colors], opponentSeed: team.seed, opponentSlot: team.slot };
