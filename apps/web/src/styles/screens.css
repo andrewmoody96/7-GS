@@ -2325,7 +2325,7 @@ button.cell:hover {
     gap: 4px;
   }
 
-  .bracket__conf .bracket__mark {
+  .bracket__mark {
     display: none;
   }
 
