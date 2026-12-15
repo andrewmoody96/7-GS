@@ -7,6 +7,7 @@ import {
   LIMITS,
   LINEUP_EDIT_POLICIES,
   LINEUP_ROLES,
+  PLAYOFF_ROUNDS,
   RAINOUT_INELIGIBLE_REASONS,
   RALLY_INELIGIBLE_REASONS,
   RESULT_DETAILS,
@@ -367,6 +368,10 @@ export const Opponent = z.object({
   colors: z.tuple([HexColor, HexColor]),
 });
 
+export const SERIES_KINDS = ['regular', 'playoff', 'exhibition', 'undecided'] as const;
+/** A playoff seed within a conference. */
+const Seed = z.number().int().min(1).max(4);
+
 export const Series = z.object({
   id: Id,
   seasonNumber: z.number().int().min(1),
@@ -380,6 +385,16 @@ export const Series = z.object({
   result: z.enum(SERIES_RESULTS).nullable(),
   /** null until the series is complete. */
   ironMan: z.boolean().nullable(),
+  /**
+   * 2.0 (GAME_DESIGN §8a): a regular-season series, a playoff round, an Exhibition, or a
+   * playoff week whose opponent isn't decided yet (the opponent then reads "To be decided").
+   */
+  kind: z.enum(SERIES_KINDS),
+  /** Weeks 10–12 of a 2.0 season: the playoff round that week (Exhibition weeks too). */
+  round: z.enum(PLAYOFF_ROUNDS).nullable(),
+  /** Playoff series: the player's seed and the opponent's. */
+  yourSeed: Seed.nullable(),
+  opponentSeed: Seed.nullable(),
   /** Seven games ordered by game number. */
   games: z.array(GameSummary),
 });
@@ -503,6 +518,15 @@ export const RallyResult = z.object({ roll: RallyRoll, game: Game });
 
 // ── Seasons ──────────────────────────────────────────────────────────────────
 
+export const SeasonPlayoffs = z.object({
+  qualified: z.boolean(),
+  seed: Seed.nullable(),
+  /** The round they were knocked out in; null if they didn't qualify, or are still alive. */
+  outIn: z.enum(PLAYOFF_ROUNDS).nullable(),
+  conferenceChampion: z.boolean(),
+  leagueChampion: z.boolean(),
+});
+
 export const Season = z.object({
   id: Id,
   number: z.number().int().min(1),
@@ -522,8 +546,15 @@ export const Season = z.object({
   displayDifferential: z.number().int(),
   currentWinStreak: Count,
   longestWinStreak: Count,
-  /** Once the season's play is over: first in the division / conference / league. null before. */
+  /**
+   * Once the regular season is over (the season's end in 1.x, week 9 in 2.0): first in the
+   * division / conference (Top Seed) / league (Best Record). null before.
+   */
   titles: z.object({ division: z.boolean(), conference: z.boolean(), league: z.boolean() }).nullable(),
+  /** 'playoffs': a 2.0 season (9 regular-season series, then three playoff weeks). */
+  format: z.enum(['classic', 'playoffs']),
+  /** A 2.0 season once its regular season is over: how the player's postseason went. */
+  playoffs: SeasonPlayoffs.nullable(),
 });
 
 export const SeasonPatch = z.object({ winGoal: z.number().int().min(1).max(MAX_WIN_GOAL) });
@@ -594,14 +625,17 @@ export const StandingsRow = z.object({
   conferenceWins: Count,
   conferenceLosses: Count,
   runDiff: z.number().int(),
+  /** 2.0, from week 6: x clinched a playoff spot, y the division, z Top Seed; e eliminated. */
+  mark: z.enum(['x', 'y', 'z', 'e']).nullable(),
 });
 
 /** A season's standings: two conferences of three divisions, dealt for that season. */
 export const Standings = z.object({
   seasonId: Id,
   seasonNumber: z.number().int().min(1),
-  /** Every game in: the titles are decided. */
+  /** Every regular-season game in: the titles are decided. */
   complete: z.boolean(),
+  format: z.enum(['classic', 'playoffs']),
   titles: z.object({ division: z.boolean(), conference: z.boolean(), league: z.boolean() }).nullable(),
   conferences: z.array(
     z.object({
@@ -640,9 +674,65 @@ export const Career = z.object({
   conferenceTitles: Count,
   /** Seasons finished with the best record in the whole league. */
   leagueTitles: Count,
+  /** 2.0: seasons that made the playoffs, and championships won. */
+  playoffTrips: Count,
+  conferenceChamps: Count,
+  leagueChamps: Count,
   bestSeason: z
     .object({ number: z.number().int().min(1), wins: Count, losses: Count, winPct: z.number().min(0).max(1) })
     .nullable(),
+});
+
+// ── Playoff bracket (2.0) ─────────────────────────────────────────────────────
+
+export const BracketTeam = z.object({
+  you: z.boolean(),
+  name: z.string(),
+  /** null for the player. */
+  colors: z.tuple([HexColor, HexColor]).nullable(),
+  seed: Seed,
+  /** Regular-season record. */
+  wins: Count,
+  losses: Count,
+});
+
+export const BracketSeries = z.object({
+  round: z.enum(PLAYOFF_ROUNDS),
+  /** 0 or 1; null for the League Championship. */
+  conference: z.number().int().min(0).max(1).nullable(),
+  /** The better seed (in the league final, the better record). */
+  high: BracketTeam,
+  low: BracketTeam,
+  highWins: Count,
+  lowWins: Count,
+  /** Games final so far. */
+  played: Count,
+  winner: z.enum(['high', 'low']).nullable(),
+  /** The player's series. */
+  yours: z.boolean(),
+});
+
+/** A 2.0 season's bracket (GAME_DESIGN §8a, Team → Playoffs). */
+export const Bracket = z.object({
+  seasonId: Id,
+  seasonNumber: z.number().int().min(1),
+  /** Monday of week 10. */
+  startsOn: LocalDate,
+  /** Before week 10 the seeds are as they stand; then the rounds fill in. */
+  status: z.enum(['regularSeason', 'playoffs', 'complete']),
+  conferences: z.array(
+    z.object({
+      name: z.string(),
+      abbreviation: z.string(),
+      yours: z.boolean(),
+      /** The four playoff teams, best seed first (as they stand before week 10). */
+      seeds: z.array(BracketTeam),
+    }),
+  ),
+  semifinals: z.array(BracketSeries),
+  conferenceFinals: z.array(BracketSeries.nullable()),
+  leagueFinal: BracketSeries.nullable(),
+  player: SeasonPlayoffs.extend({ alive: z.boolean() }),
 });
 
 // ── Task IL ──────────────────────────────────────────────────────────────────

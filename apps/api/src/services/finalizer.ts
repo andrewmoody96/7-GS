@@ -28,6 +28,7 @@ import { games, lineupEntries, loginTokens, sessions, users, type GameRow, type 
 import { describeError, type Logger } from '../logger';
 import { ensureMonthlyAllowances, grantStreakBonusToken } from './allowances';
 import { ensureDay, findSeriesByStart, syncSeasons } from './calendar';
+import { keepPlayoffsFrom } from './playoffs';
 import {
   buildLineupIfDue,
   buildLineupNow,
@@ -148,7 +149,9 @@ export async function settleDate(tx: Db, user: UserRow, date: LocalDate, now: Da
  */
 export function lockedUserTx<T>(db: Db, userId: string, fn: (tx: Db, user: UserRow | undefined) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
-    const [user] = await tx.select().from(users).where(eq(users.id, userId)).for('no key update');
+    const [row] = await tx.select().from(users).where(eq(users.id, userId)).for('no key update');
+    // Where 2.0 begins is kept before anything can move this player's seasons.
+    const user = row ? await keepPlayoffsFrom(tx, row) : undefined;
     return fn(tx, user);
   });
 }

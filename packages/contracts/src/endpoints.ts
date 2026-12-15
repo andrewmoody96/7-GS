@@ -203,6 +203,8 @@ export const endpoints = {
   getCareer: endpoint({ method: 'GET', path: '/v1/career', response: S.Career }),
   /** A season's standings so far: divisions, leagues, and titles once it's over. */
   getStandings: endpoint({ method: 'GET', path: '/v1/seasons/:seasonId/standings', response: S.Standings }),
+  /** A 2.0 season's playoff bracket (404 for a 1.x season). */
+  getBracket: endpoint({ method: 'GET', path: '/v1/seasons/:seasonId/bracket', response: S.Bracket }),
   /** Badge stats, worked out from the whole history (the catalog is in rules). */
   getAchievements: endpoint({ method: 'GET', path: '/v1/achievements', response: S.Achievements }),
 } as const;

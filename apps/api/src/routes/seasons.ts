@@ -1,5 +1,6 @@
 import { achievements } from '../services/achievements';
 import { standingsView } from '../services/leagueStandings';
+import { bracketView } from '../services/playoffs';
 import type { Deps } from '../deps';
 import { route, type AnyRoute } from '../http/router';
 import { currentSeason, currentSeries, loadUserSeason, loadUserSeries, setWinGoal } from '../services/seasons';
@@ -31,14 +32,14 @@ export function seasonRoutes(deps: Deps): AnyRoute[] {
         now,
         async (tx, user) => {
           const row = await currentSeason(tx, user, now);
-          return row ? seasonView(tx, row, themeOf(user)) : null;
+          return row ? seasonView(tx, user, row) : null;
         },
         { scope: 'account' },
       ),
     ),
 
     route('getSeason', ({ auth, params, now }) =>
-      inUserTx(db, auth.user, now, async (tx, user) => seasonView(tx, await loadUserSeason(tx, user.id, params.seasonId), themeOf(user)), {
+      inUserTx(db, auth.user, now, async (tx, user) => seasonView(tx, user, await loadUserSeason(tx, user.id, params.seasonId)), {
         scope: 'account',
       }),
     ),
@@ -48,7 +49,7 @@ export function seasonRoutes(deps: Deps): AnyRoute[] {
         db,
         auth.user,
         now,
-        async (tx, user) => seasonView(tx, await setWinGoal(tx, user, params.seasonId, body.winGoal, now), themeOf(user)),
+        async (tx, user) => seasonView(tx, user, await setWinGoal(tx, user, params.seasonId, body.winGoal, now)),
         { scope: 'account' },
       ),
     ),
@@ -65,6 +66,12 @@ export function seasonRoutes(deps: Deps): AnyRoute[] {
 
     route('getStandings', ({ auth, params, now }) =>
       inUserTx(db, auth.user, now, async (tx, user) => standingsView(tx, user, await loadUserSeason(tx, user.id, params.seasonId)), {
+        scope: 'account',
+      }),
+    ),
+
+    route('getBracket', ({ auth, params, now }) =>
+      inUserTx(db, auth.user, now, async (tx, user) => bracketView(tx, user, await loadUserSeason(tx, user.id, params.seasonId)), {
         scope: 'account',
       }),
     ),

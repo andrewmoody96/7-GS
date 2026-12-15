@@ -9,13 +9,14 @@ import { AppProviders } from '../app/routes';
 import { scoutOpponent, SeriesScreen } from './Series';
 
 function row(name: string, you = false): StandingsRowDto {
-  return { you, name, colors: you ? null : ['#000000', '#ffffff'], wins: 10, losses: 5, winPct: 0.667, gamesBack: 1.5, divWins: 4, divLosses: 2, conferenceWins: 7, conferenceLosses: 3, runDiff: 3 };
+  return { you, name, colors: you ? null : ['#000000', '#ffffff'], wins: 10, losses: 5, winPct: 0.667, gamesBack: 1.5, divWins: 4, divLosses: 2, conferenceWins: 7, conferenceLosses: 3, runDiff: 3, mark: null };
 }
 
 const standings = {
   seasonId: 's',
   seasonNumber: 1,
   complete: false,
+  format: 'classic',
   titles: null,
   league: [],
   conferences: [

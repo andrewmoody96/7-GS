@@ -47,6 +47,11 @@ export interface SeasonPlayoffsInput {
   daysSettled: number;
   /** Head Start days gone final (rules seasonStandings). */
   headStartSettled?: number;
+  /**
+   * Work out when the player was eliminated (inHunt, eliminatedAfter, afterOut): a standings
+   * run per day from week 6, so leave it off when only the bracket is needed. Default true.
+   */
+  race?: boolean;
 }
 
 export interface SeasonPlayoffs {
@@ -119,7 +124,7 @@ export function seasonPlayoffs(input: SeasonPlayoffsInput): SeasonPlayoffs | nul
   // When the e mark first appears (it never goes away: marks are never wrong).
   let eliminatedAfter: number | null = null;
   const youOut = (s: SeasonStandings) => s.league.find((r) => r.team === YOU)?.mark === 'e';
-  if (youOut(standings)) {
+  if (input.race !== false && youOut(standings)) {
     for (let d = (RACE_MARKS_FROM_SERIES - 1) * 7; d <= Math.min(settled, REGULAR_GAMES); d++) {
       if (youOut(standingsAt(d))) {
         eliminatedAfter = d;

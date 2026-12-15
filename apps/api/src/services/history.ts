@@ -7,6 +7,7 @@ import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { games, seasons, series, type UserRow } from '../db/schema';
 import { seasonTitles } from './leagueStandings';
+import { seasonPlayoffsOf } from './playoffs';
 import { loadUserSeason } from './seasons';
 import { themeOf } from './users';
 import { seasonView, seriesSummaryView } from './views';
@@ -14,7 +15,7 @@ import { seasonView, seriesSummaryView } from './views';
 export async function listSeasons(tx: Db, user: UserRow): Promise<SeasonDto[]> {
   const rows = await tx.select().from(seasons).where(eq(seasons.userId, user.id)).orderBy(desc(seasons.number));
   const out: SeasonDto[] = [];
-  for (const row of rows) out.push(await seasonView(tx, row, themeOf(user)));
+  for (const row of rows) out.push(await seasonView(tx, user, row));
   return out;
 }
 
@@ -35,18 +36,29 @@ async function careerDisplayDifferential(tx: Db, user: UserRow): Promise<number>
 
 async function titleCounts(
   tx: Db,
+  user: UserRow,
   rows: (typeof seasons.$inferSelect)[],
-): Promise<{ divisionTitles: number; conferenceTitles: number; leagueTitles: number }> {
-  let divisionTitles = 0;
-  let conferenceTitles = 0;
-  let leagueTitles = 0;
+): Promise<{
+  divisionTitles: number;
+  conferenceTitles: number;
+  leagueTitles: number;
+  playoffTrips: number;
+  conferenceChamps: number;
+  leagueChamps: number;
+}> {
+  const counts = { divisionTitles: 0, conferenceTitles: 0, leagueTitles: 0, playoffTrips: 0, conferenceChamps: 0, leagueChamps: 0 };
   for (const row of rows) {
     const titles = await seasonTitles(tx, row);
-    if (titles?.division) divisionTitles++;
-    if (titles?.conference) conferenceTitles++;
-    if (titles?.league) leagueTitles++;
+    if (titles?.division) counts.divisionTitles++;
+    if (titles?.conference) counts.conferenceTitles++;
+    if (titles?.league) counts.leagueTitles++;
+    if (row.status === 'upcoming') continue;
+    const player = (await seasonPlayoffsOf(tx, user, row, { race: false }))?.bracket?.player;
+    if (player?.qualified) counts.playoffTrips++;
+    if (player?.conferenceChampion) counts.conferenceChamps++;
+    if (player?.leagueChampion) counts.leagueChamps++;
   }
-  return { divisionTitles, conferenceTitles, leagueTitles };
+  return counts;
 }
 
 export async function career(tx: Db, user: UserRow): Promise<CareerDto> {
@@ -75,7 +87,7 @@ export async function career(tx: Db, user: UserRow): Promise<CareerDto> {
     displayDifferential: await careerDisplayDifferential(tx, user),
     currentWinStreak: currentWinStreak(results),
     longestWinStreak: longestWinStreak(results),
-    ...(await titleCounts(tx, rows)),
+    ...(await titleCounts(tx, user, rows)),
     bestSeason: best ? { number: best.number, wins: best.wins, losses: best.losses, winPct: best.winPct } : null,
   };
 }

@@ -40,6 +40,7 @@
 | display_name | text | Used as the user's team name. |
 | timezone | text | IANA zone, e.g. `America/Chicago`. |
 | timezone_auto | bool | Default true: the app keeps `timezone` on the phone's zone. False = a fixed zone chosen in Settings. A change applies from the next game (games snapshot their zone). |
+| playoffs_from_season, playoffs_from_series | int null | Where 2.0 (playoffs) begins: from this series of this season, and every season after (rules `PlayoffsFrom`, migration 0023). Worked out from where the player stood on the release day (rules `playoffsFromFor`, `PLAYOFFS_RELEASE_DAY`) and stored the first time their row is locked; null until then. |
 | start_date | date | Sign-up date (local). Anchors the season calendar. |
 | default_lock_time | time null | Default "first pitch" lock time. Null = lock on first check-off only. |
 | created_at | timestamptz | |
@@ -93,6 +94,9 @@ Unique: `(user_id, number)`.
 | wins, losses | int | Cached. |
 | result | enum null | `won`, `lost`, null until 4 wins or 4 losses. |
 | iron_man | bool | Set at series end (no rainouts and ≥5 wins). |
+| kind | text | 2.0 (migration 0023): `regular`, `playoff` (weeks 10–12 while alive), `exhibition` (weeks 10–12 when out), or `undecided` (a playoff week whose opponent isn't known yet; its opponent reads "To be decided"). An open playoff week is settled against the bracket whenever it's loaded, since last week's result can move until Monday noon; an Exhibition keeps the opponent it was given. |
+| your_seed, opponent_playoff_seed | int null | Playoff series: the two seeds (1–4). |
+| opponent_slot | int null | The league team (0–28). Null on series created before 2.0; a converted season's unplayed week from before 2.0 takes its 2.0 opponent then. |
 
 Unique: `(season_id, number)`.
 
@@ -364,6 +368,8 @@ bodies are defined as Zod schemas in `packages/contracts`.
 | GET | `/v1/seasons/current` | Standings, pace, GB, streaks. |
 | GET | `/v1/seasons/:id` | Past season + awards. |
 | PATCH | `/v1/seasons/:id` | Set `win_goal` (during Spring Training or the offseason only). |
+| GET | `/v1/seasons/:id/standings` | The league table. A 2.0 season (`format: 'playoffs'`) counts its 9 regular-season weeks and marks the race from week 6 (`mark`: x, y, z, e). |
+| GET | `/v1/seasons/:id/bracket` | 2.0 seasons: the seeds as they stand until week 10, then the bracket round by round (the player's series from their games, the rest simulated a game a day), and how the player's postseason went. `404` for a 1.x season. |
 
 ### Error shape
 ```json

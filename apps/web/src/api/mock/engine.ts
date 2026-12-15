@@ -927,6 +927,11 @@ export function toSeriesDto(world: UserWorld, series: SeriesRow): SeriesDto {
     losses: status.losses,
     result: status.result,
     ironMan: series.closedAt ? series.ironMan : null,
+    // The demo plays 1.x seasons until its 2.0 playoffs land (task: app screens).
+    kind: 'regular',
+    round: null,
+    yourSeed: null,
+    opponentSeed: null,
     games: games.map((g) => toGameSummary(world, g)),
   };
 }
@@ -984,6 +989,8 @@ export function toSeasonDto(world: UserWorld, season: SeasonRow, now: Date): Sea
     currentWinStreak: currentWinStreak(results),
     longestWinStreak: longestWinStreak(results),
     titles: status === 'offseason' || status === 'complete' ? computeStandings(world, season, now).titles : null,
+    format: 'classic',
+    playoffs: null,
   };
 }
 
@@ -1030,6 +1037,7 @@ export function standings(world: UserWorld, seasonId: string, now: Date): Standi
       conferenceWins: r.conferenceWins,
       conferenceLosses: r.conferenceLosses,
       runDiff: r.runDiff,
+      mark: r.mark,
     };
   };
   const myConference = s.alignment.conferenceOf(YOU);
@@ -1038,6 +1046,7 @@ export function standings(world: UserWorld, seasonId: string, now: Date): Standi
     seasonId: season.id,
     seasonNumber: season.number,
     complete: s.complete,
+    format: 'classic',
     titles: s.titles,
     conferences: [0, 1].map((lg) => ({
       name: CONFERENCE_NAMES[lg]!,
@@ -1097,6 +1106,9 @@ export function career(world: UserWorld, now: Date): CareerDto {
     divisionTitles: rows.filter((r) => r.titles?.division).length,
     conferenceTitles: rows.filter((r) => r.titles?.conference).length,
     leagueTitles: rows.filter((r) => r.titles?.league).length,
+    playoffTrips: rows.filter((r) => r.playoffs?.qualified).length,
+    conferenceChamps: rows.filter((r) => r.playoffs?.conferenceChampion).length,
+    leagueChamps: rows.filter((r) => r.playoffs?.leagueChampion).length,
     bestSeason: best ? { number: best.number, wins: best.wins, losses: best.losses, winPct: best.winPct } : null,
   };
 }

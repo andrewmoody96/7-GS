@@ -393,6 +393,9 @@ export class MockBackend {
     listSeasonSeries: ({ world, params }) => ({ series: engine.listSeasonSeries(world(), params.seasonId ?? '') }),
     getCareer: ({ world, now }) => engine.career(world(), now),
     getStandings: ({ world, params, now }) => engine.standings(world(), params.seasonId ?? '', now),
+    getBracket: () => {
+      throw new ApiError(404, 'NOT_FOUND', 'Bracket not found.');
+    },
     getAchievements: ({ world, now }) => engine.achievements(world(), now),
     getSeason: ({ world, params, now }) => {
       const w = world();
