@@ -100,7 +100,7 @@ export interface PostseasonAssignment {
 }
 
 /** Shown for a playoff week whose opponent isn't decided yet. */
-export const UNDECIDED_OPPONENT = { name: 'To be decided', colors: ['#5F6F66', '#F4EFE3'] as [string, string], seed: 0 };
+export const UNDECIDED_OPPONENT = { name: 'To Be Determined', colors: ['#5F6F66', '#F4EFE3'] as [string, string], seed: 0 };
 
 export async function postseasonAssignment(
   tx: Db,
@@ -127,7 +127,7 @@ export async function postseasonAssignment(
 
 /**
  * Whether last week's result is in for good, so next week's opponent can be shown (until
- * then it reads "To be decided"). Results only ever move the player's way: a late
+ * then it reads "To Be Determined"). Results only ever move the player's way: a late
  * check-off or the Scorer's review can turn an L into a W, a W never becomes an L. So a
  * playoff series won, or a week of Exhibition (already out), is settled at once. Otherwise
  * every game must be final and past what could still change it: noon the next day (late

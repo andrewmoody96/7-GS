@@ -94,7 +94,7 @@ Unique: `(user_id, number)`.
 | wins, losses | int | Cached. |
 | result | enum null | `won`, `lost`, null until 4 wins or 4 losses. |
 | iron_man | bool | Set at series end (no rainouts and ≥5 wins). |
-| kind | text | 2.0 (migration 0023): `regular`, `playoff` (weeks 10–12 while alive), `exhibition` (weeks 10–12 when out), or `undecided` (a playoff week whose opponent isn't known yet; its opponent reads "To be decided"). A playoff week stays `undecided` until last week's result is in for good (every game past noon the next day and its Scorer's review; a won playoff series or an Exhibition week at once), then takes its opponent from the bracket the next time it's loaded; an Exhibition keeps the opponent it was given. |
+| kind | text | 2.0 (migration 0023): `regular`, `playoff` (weeks 10–12 while alive), `exhibition` (weeks 10–12 when out), or `undecided` (a playoff week whose opponent isn't known yet; its opponent reads "To Be Determined"). A playoff week stays `undecided` until last week's result is in for good (every game past noon the next day and its Scorer's review; a won playoff series or an Exhibition week at once), then takes its opponent from the bracket the next time it's loaded; an Exhibition keeps the opponent it was given. |
 | your_seed, opponent_playoff_seed | int null | Playoff series: the two seeds (1–4). |
 | opponent_slot | int null | The league team (0–28). Null on series created before 2.0; a converted season's unplayed week from before 2.0 takes its 2.0 opponent then. |
 

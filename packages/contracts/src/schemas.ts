@@ -387,7 +387,7 @@ export const Series = z.object({
   ironMan: z.boolean().nullable(),
   /**
    * 2.0 (GAME_DESIGN §8a): a regular-season series, a playoff round, an Exhibition, or a
-   * playoff week whose opponent isn't decided yet (the opponent then reads "To be decided").
+   * playoff week whose opponent isn't decided yet (the opponent then reads "To Be Determined").
    */
   kind: z.enum(SERIES_KINDS),
   /** Weeks 10–12 of a 2.0 season: the playoff round that week (Exhibition weeks too). */

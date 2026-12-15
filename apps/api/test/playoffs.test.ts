@@ -56,7 +56,7 @@ describe('2.0: a season begun on 2.0', () => {
     t.at(addDays(opening, 60), '20:00', CHICAGO);
     const week10 = addDays(opening, 63);
     const planned = await t.ok('getWeek', { token, params: { startDate: week10 } });
-    expect(planned.series).toMatchObject({ number: 10, kind: 'undecided', round: 'semifinal', opponent: { name: 'To be decided' } });
+    expect(planned.series).toMatchObject({ number: 10, kind: 'undecided', round: 'semifinal', opponent: { name: 'To Be Determined' } });
     await play(p, addDays(opening, 60), 3, () => true);
 
     // Week 10: the regular season is in; the player is the 1 seed against the 4.
@@ -168,7 +168,7 @@ describe('2.0: next week follows last week until it settles', () => {
     t.at(week11, '08:00', CHICAGO);
     const morning = await t.ok('getToday', { token });
     // Lost at midnight, but that can still change this morning: next week reads TBD.
-    expect(morning.series).toMatchObject({ number: 11, kind: 'undecided', round: 'conferenceFinal', opponent: { name: 'To be decided' } });
+    expect(morning.series).toMatchObject({ number: 11, kind: 'undecided', round: 'conferenceFinal', opponent: { name: 'To Be Determined' } });
     expect(morning.review?.date).toBe(addDays(week11, -1));
 
     // Game 7 was done before midnight after all.
@@ -200,7 +200,7 @@ describe('2.0: next week follows last week until it settles', () => {
     t.at(week11, '12:00', CHICAGO);
     const afternoon = await t.ok('getToday', { token });
     expect(afternoon.series).toMatchObject({ number: 11, kind: 'exhibition', yourSeed: null });
-    expect(afternoon.series!.opponent.name).not.toBe('To be decided');
+    expect(afternoon.series!.opponent.name).not.toBe('To Be Determined');
   }, 60_000);
 });
 
