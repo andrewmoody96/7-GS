@@ -193,6 +193,18 @@ export interface Vocab {
     done: (day: string | null) => string;
     reason: Record<SuspensionIneligibleReason, string>;
   };
+  /** The weekly off day (Settings, Today, the box score). */
+  rest: {
+    blurb: string;
+    todayLine: string;
+    settingsLegend: string;
+    settingsHint: string;
+    none: string;
+    /** "Wednesday" → "Wednesdays". */
+    saved: (weekday: string | null) => string;
+    /** The Default Lineups row for that weekday. */
+    defaultNote: string;
+  };
   tabs: { today: string; series: string; team: string; addTask: string };
   /** "1 run", "3 runs". */
   runs: (n: number) => string;
@@ -441,6 +453,16 @@ export const baseball: Vocab = {
       RALLY_ROLLED: 'The Rally Cap dice already rolled for this game.',
       NO_ALLOWANCE: 'No Rainouts left this month, so this one is played out.',
     },
+  },
+  rest: {
+    blurb: 'Your off day: no lineup and no decision. Neither a W nor an L; streaks hold.',
+    todayLine: 'No game today. Rest up.',
+    settingsLegend: 'Off day',
+    settingsHint:
+      'One day a week with no game: a no-decision, not a W. It starts next week, and anything planned for that day next week is cleared. Not in the Head Start or Review Week.',
+    none: 'None',
+    saved: (day) => (day ? `Off day set to ${day}s, starting next week.` : 'Off day removed, starting next week.'),
+    defaultNote: 'Off day: this lineup sits. Change it in Settings.',
   },
   tabs: { today: 'Today', series: 'Series', team: 'Team', addTask: 'Add task' },
   runs: (n) => plural(n, 'run', 'runs'),

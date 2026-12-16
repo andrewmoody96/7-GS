@@ -850,3 +850,35 @@ function addDaysTo(date: string, days: number): string {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+
+describe('mock backend off day', () => {
+  it('takes the off day from next week on, and gives the day back when it moves', async () => {
+    const { api } = setup('midseason');
+    const current = await api.call('getWeek', { params: { startDate: '2026-09-28' } });
+    const before = await api.call('getWeek', { params: { startDate: '2026-10-05' } });
+
+    const me = await api.call('updateMe', { body: { offDay: 3 } });
+    expect(me.offDay).toBe(3);
+
+    // This week has started, so it keeps all seven games.
+    const thisWeek = await api.call('getWeek', { params: { startDate: '2026-09-28' } });
+    expect(thisWeek.games.map((g) => [g.status, g.resultDetail])).toEqual(current.games.map((g) => [g.status, g.resultDetail]));
+
+    const next = await api.call('getWeek', { params: { startDate: '2026-10-05' } });
+    const wednesday = next.games.find((g) => g.playedDate === '2026-10-07')!;
+    expect(wednesday).toMatchObject({ status: 'final', result: null, resultDetail: 'off', editPolicy: 'closed', entries: [] });
+    expect(next.games.filter((g) => g.resultDetail === 'off')).toHaveLength(1);
+
+    // Moving it to Friday gives Wednesday its planned lineup back.
+    await api.call('updateMe', { body: { offDay: 5 } });
+    const moved = await api.call('getWeek', { params: { startDate: '2026-10-05' } });
+    const wed = moved.games.find((g) => g.playedDate === '2026-10-07')!;
+    expect(wed.status).toBe('scheduled');
+    expect(wed.entries.map((e) => e.taskId)).toEqual(before.games.find((g) => g.playedDate === '2026-10-07')!.entries.map((e) => e.taskId));
+    expect(moved.games.find((g) => g.playedDate === '2026-10-09')!.resultDetail).toBe('off');
+
+    await api.call('updateMe', { body: { offDay: null } });
+    const none = await api.call('getWeek', { params: { startDate: '2026-10-05' } });
+    expect(none.games.some((g) => g.resultDetail === 'off')).toBe(false);
+  });
+});

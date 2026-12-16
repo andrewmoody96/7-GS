@@ -108,6 +108,7 @@ export async function achievements(tx: Db, user: UserRow): Promise<AchievementsD
       playedDate: g.playedDate,
       slot: g.slot,
       result: g.result === 'W' || g.result === 'L' ? g.result : null,
+      off: g.resultDetail === 'off',
       rally: g.resultDetail === 'rally',
       tasksDone: g.tasksDone,
       allDone: (lineupSize.get(g.id) ?? 0) > 0 && !open.has(g.id),

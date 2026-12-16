@@ -14,7 +14,7 @@ import { LineupEditor, type EditorState } from '../components/LineupEditor';
 import { PinchHitSheet } from '../components/PinchHitSheet';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { formatDayTime, formatMonthDay, formatRange, formatTimeOfDay, gameScore, weekdayShort } from '../lib/format';
-import { benchOf, isNoDecision, lineupOf, pinchHitRaise } from '../lib/game';
+import { benchOf, isNoDecision, isOffDay, lineupOf, pinchHitRaise } from '../lib/game';
 import { isPostseason, weekName } from '../lib/playoffs';
 import { vocab } from '../vocab';
 import { useTasksModal } from '../app/tasksModal';
@@ -232,6 +232,27 @@ function DayColumn({
 }
 
 function DayGame({ game, roster }: { game: GameDto; roster: TaskDto[] }) {
+  if (isOffDay(game)) return <OffDayGame game={game} />;
+  return <PlayedDayGame game={game} roster={roster} />;
+}
+
+/** The week's off day: nothing to plan. */
+function OffDayGame({ game }: { game: GameDto }) {
+  return (
+    <article className="dayg dayg--off" aria-label={`${vocab.gameLabel(game.gameNumber)}: ${vocab.terms.offDay}`}>
+      <div className="dayg__top">
+        <div className="dayg__who">
+          <p className="dayg__starter">{vocab.terms.offDay}</p>
+          <p className="dayg__meta">{vocab.gameLabel(game.gameNumber)}</p>
+        </div>
+      </div>
+      <GameStatusLine game={game} />
+      <p className="fine">{vocab.rest.blurb}</p>
+    </article>
+  );
+}
+
+function PlayedDayGame({ game, roster }: { game: GameDto; roster: TaskDto[] }) {
   const [editing, setEditing] = useState(false);
   const [pinch, setPinch] = useState<{ taskId: string | null } | null>(null);
   const [benchOpen, setBenchOpen] = useState(false);
@@ -371,6 +392,9 @@ function DayGame({ game, roster }: { game: GameDto; roster: TaskDto[] }) {
 
 function GameStatusLine({ game }: { game: GameDto }) {
   if (game.status === 'final') {
+    if (isOffDay(game)) {
+      return <p className="dayg__status dayg__status--nd">{vocab.terms.offDayShort} · {vocab.terms.noDecision}</p>;
+    }
     if (isNoDecision(game)) {
       return <p className="dayg__status dayg__status--nd">{vocab.terms.noDecisionShort} · {vocab.terms.noDecision}</p>;
     }

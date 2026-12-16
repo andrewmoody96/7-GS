@@ -1402,6 +1402,7 @@ export function achievements(world: UserWorld, now: Date): AchievementsDto {
           playedDate: g.playedDate,
           slot: g.slot,
           result: g.result === 'W' || g.result === 'L' ? g.result : null,
+          off: g.resultDetail === 'off',
           rally: g.resultDetail === 'rally',
           tasksDone: g.tasksDone,
           allDone: lineup.length > 0 && lineup.every((e) => e.completedClientAt !== null),

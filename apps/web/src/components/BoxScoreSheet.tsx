@@ -2,7 +2,7 @@ import type { GameSummaryDto } from '@7gs/contracts';
 import { compareDates, type LocalDate } from '@7gs/rules';
 import { useGameQuery } from '../app/queries';
 import { formatDate, formatTime, gameScore } from '../lib/format';
-import { benchOf, isLocked, isNoDecision, lineupOf, pinchHitRaise } from '../lib/game';
+import { benchOf, isLocked, isNoDecision, isOffDay, lineupOf, pinchHitRaise } from '../lib/game';
 import { vocab } from '../vocab';
 import { SubsLog } from './Bench';
 import { EntryPills } from './EntryPills';
@@ -28,6 +28,7 @@ export function BoxScoreSheet({ game, today, timeZone, now, onClose, onRally, on
   const upcoming = game ? compareDates(game.playedDate, today) >= 0 && !final : false;
   const canRainout = upcoming && g ? !isLocked(g, now, timeZone) && !g.postponed && !g.suspended : false;
   const nd = game ? isNoDecision(game) : false;
+  const off = game ? isOffDay(game) : false;
   const raise = g ? pinchHitRaise(g) : 0;
 
   return (
@@ -56,7 +57,12 @@ export function BoxScoreSheet({ game, today, timeZone, now, onClose, onRally, on
       {game ? (
         <div className="boxscore">
           <p className="boxscore__line">
-            {final && nd ? (
+            {off ? (
+              <>
+                <span className="result-tag result-tag--nd">{vocab.terms.offDayShort}</span>
+                <span className="muted">{vocab.terms.noDecision}</span>
+              </>
+            ) : final && nd ? (
               <>
                 <span className="result-tag result-tag--nd">{vocab.terms.noDecisionShort}</span>
                 <span className="muted">{vocab.terms.noDecision}</span>
@@ -73,7 +79,7 @@ export function BoxScoreSheet({ game, today, timeZone, now, onClose, onRally, on
               </span>
             )}
           </p>
-          {nd ? <p className="notice">{vocab.suspension.noDecisionBlurb}</p> : null}
+          {off ? <p className="notice">{vocab.rest.blurb}</p> : nd ? <p className="notice">{vocab.suspension.noDecisionBlurb}</p> : null}
           {game.suspended ? (
             <p className="notice">
               {vocab.terms.suspended} on {formatDate(game.scheduledDate)}; resumed {formatDate(game.playedDate)} as game 2 of a{' '}
@@ -87,7 +93,7 @@ export function BoxScoreSheet({ game, today, timeZone, now, onClose, onRally, on
             </p>
           ) : null}
           {detail.isPending ? <p className="loading-line">Loading the box score…</p> : null}
-          {g && g.entries.length === 0 ? (
+          {g && g.entries.length === 0 && !off ? (
             <p className="empty-line">The lineup is built from the {vocab.term.dayTemplate.toLowerCase()} on game day.</p>
           ) : null}
           {g && g.entries.length > 0 ? (

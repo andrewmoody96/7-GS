@@ -645,7 +645,12 @@ function Rotation() {
       <ol className="rotation">
         {saved.map((s) => (
           <li key={s.weekday}>
-            <StarterCard starter={s} tasks={byId} defaultLockTime={me.data?.defaultLockTime ?? null} />
+            <StarterCard
+              starter={s}
+              tasks={byId}
+              defaultLockTime={me.data?.defaultLockTime ?? null}
+              off={me.data?.offDay === s.weekday}
+            />
           </li>
         ))}
       </ol>
@@ -707,10 +712,13 @@ function StarterCard({
   starter,
   tasks,
   defaultLockTime,
+  off,
 }: {
   starter: StarterDto;
   tasks: Map<string, TaskDto>;
   defaultLockTime: string | null;
+  /** This weekday is the off day. */
+  off: boolean;
 }) {
   const musts = starter.lineup.filter((s) => s.required).length;
   const injured = [...starter.lineup, ...starter.bench].filter((s) => tasks.get(s.taskId)?.status === 'injured').length;
@@ -728,7 +736,8 @@ function StarterCard({
           {lock ? vocab.lock.firstPitchAt(formatTimeOfDay(lock)) : vocab.lock.firstPitchOnCheckoff}
           {injured > 0 ? ` · ${injured} on ${vocab.terms.pausedShort}` : ''}
         </span>
-        {starter.warnings.length > 0 ? (
+        {off ? <span className="starter-card__off">{vocab.rest.defaultNote}</span> : null}
+        {starter.warnings.length > 0 && !off ? (
           <span className="starter-card__warn">
             <IconWarning width={16} height={16} /> {vocab.starterWarning[starter.warnings[0]!]}
           </span>

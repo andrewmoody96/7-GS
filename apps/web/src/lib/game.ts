@@ -9,6 +9,7 @@ import {
   evaluateGame,
   opponentScore,
   pinchHitThreshold,
+  isNoDecisionDetail,
   scoreline,
   seriesStatus,
   type GameEvaluation,
@@ -69,9 +70,14 @@ export function isLocked(game: GameDto, now: Date, timeZone: string): boolean {
   );
 }
 
-/** A suspended game that ended with no decision (final, neither W nor L). */
+/** A game that ended with no decision (final, neither W nor L): suspended, or the off day. */
 export function isNoDecision(game: Pick<GameSummaryDto, 'status' | 'resultDetail'>): boolean {
-  return game.status === 'final' && game.resultDetail === 'suspended';
+  return game.status === 'final' && isNoDecisionDetail(game.resultDetail);
+}
+
+/** The week's off day: final from the start, no lineup, no decision. */
+export function isOffDay(game: Pick<GameSummaryDto, 'resultDetail'>): boolean {
+  return game.resultDetail === 'off';
 }
 
 /** Series games as the rules see them, with no-decisions and run differential for the tiebreak. */
@@ -86,6 +92,7 @@ export function seriesGameStates(games: readonly GameSummaryDto[]): SeriesGameSt
       suspended: g.suspended,
       result: g.status === 'final' ? g.result : null,
       noDecision: isNoDecision(g),
+      off: isOffDay(g),
       runDiff: line ? line.us - line.them : 0,
     };
   });

@@ -41,6 +41,7 @@ import {
   gamesOn,
   isLocked,
   isNoDecision,
+  isOffDay,
   lineScore,
   pinchHitRaise,
   projectionText,
@@ -69,6 +70,7 @@ export function TodayScreen() {
 
   const games = data.games;
   const game = games.find((g) => g.id === selectedId) ?? games[0];
+  const off = games.length === 1 && game !== undefined && isOffDay(game) ? game : null;
 
   // The banner, headline and last night sit with the scoreboard: above the lineup on a
   // phone, beside it on a wide screen.
@@ -108,9 +110,14 @@ export function TodayScreen() {
   );
 
   return (
-    <div className={`screen screen--today${game ? ' screen--wide' : ''}`}>
+    <div className={`screen screen--today${game && !off ? ' screen--wide' : ''}`}>
       <h1 className="sr-only">{vocab.tabs.today}</h1>
-      {game ? (
+      {off ? (
+        <>
+          {top}
+          <OffDayCard game={off} series={data.series} today={data.date} />
+        </>
+      ) : game ? (
         <GameCard
           key={game.id}
           game={game}
@@ -135,7 +142,9 @@ function TodayChyron({ data }: { data: TodayDto }) {
   const status = statusOfSeries(data.series);
   const first = data.games[0];
   const tail =
-    data.games.length > 1
+    first && isOffDay(first)
+      ? vocab.terms.offDay
+      : data.games.length > 1
       ? vocab.chyron.doubleheaderToday
       : first
         ? vocab.chyron.tonight(first.gameNumber)
@@ -167,10 +176,39 @@ function PostseasonLine({ series }: { series: SeriesDto | null }) {
   );
 }
 
+/** Today is the week's off day: no lineup, so just what's next. */
+function OffDayCard({ game, series, today }: { game: GameSummaryDto; series: SeriesDto | null; today: LocalDate }) {
+  const next = series?.games
+    .filter((g) => g.playedDate > today && !isOffDay(g))
+    .sort((a, b) => (a.playedDate === b.playedDate ? a.slot - b.slot : a.playedDate < b.playedDate ? -1 : 1))[0];
+  const when = next ? (next.playedDate === addDays(today, 1) ? 'Tomorrow' : weekdayLong(next.playedDate)) : null;
+  return (
+    <section className="offday" aria-labelledby="offday-title">
+      <p className="offday__kicker">
+        {vocab.gameLabel(game.gameNumber)} · {formatDateLong(game.playedDate)}
+      </p>
+      <h2 id="offday-title" className="offday__title">
+        {vocab.terms.offDay}
+      </h2>
+      <p className="offday__line">{vocab.rest.todayLine}</p>
+      <p className="offday__next">
+        {next && when ? (
+          <>
+            <span className="offday__nextlabel">{when}</span> {vocab.gameLabel(next.gameNumber)} · {next.starterName}
+          </>
+        ) : (
+          vocab.chyron.seriesStarts
+        )}
+      </p>
+      <p className="fine">{vocab.rest.blurb}</p>
+    </section>
+  );
+}
+
 // ── Last night ───────────────────────────────────────────────────────────────
 
 function LastNight({ series, date, timeZone }: { series: SeriesDto | null; date: string; timeZone: string }) {
-  const finals = gamesOn(series, addDays(date, -1)).filter((g) => g.status === 'final');
+  const finals = gamesOn(series, addDays(date, -1)).filter((g) => g.status === 'final' && !isOffDay(g));
   if (finals.length === 0) return null;
   return (
     <section className="lastnight" aria-label="Last night">

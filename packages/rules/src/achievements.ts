@@ -138,7 +138,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   a('perfect-game', 'regular', 'Perfect Game', '💯', 'perfectGames', 5, 'Play 5 perfect games: every task done, with 5+ runs to win and 3+ tasks.'),
 
   // All-Star: a strong month or two.
-  a('sweep', 'all_star', 'Sweep', '🧹', 'sweeps', 1, 'Win all 7 games of a series.'),
+  a('sweep', 'all_star', 'Sweep', '🧹', 'sweeps', 1, 'Win every game of a series: 7–0, or 6–0 with an off day.'),
   a('iron-man', 'all_star', 'Iron Man', '🦾', 'ironManWins', 1, 'Win a series in a week played as scheduled: no Rainouts, no Suspended games.'),
   a('sharp', 'all_star', 'Sharp', '✨', 'perfectGames', 15, 'Play 15 perfect games (5+ runs to win, 3+ tasks).'),
   a('on-fire', 'all_star', 'On Fire', '☄️', 'longestWinStreak', 10, 'Win 10 games in a row.'),
@@ -273,6 +273,8 @@ export interface AchievementHistory {
     slot: number;
     /** null: a no-decision. */
     result: 'W' | 'L' | null;
+    /** The week's off day (a no-decision with no lineup). */
+    off?: boolean;
     rally: boolean;
     tasksDone: number;
     /** Every lineup task done. */
@@ -325,14 +327,19 @@ export const FINISHING_STRONG_MIN_GAMES = 7;
 /** Playoff games in a season: three best-of-7s, every game played. */
 export const PLAYOFF_GAMES = 21;
 
-/** The longest run of consecutive dates in `dates`. */
-function longestRun(dates: Iterable<LocalDate>): number {
+/**
+ * The longest run of consecutive dates in `dates`. A `bridge` date (an off day) between two
+ * dates keeps the run going without adding to it.
+ */
+function longestRun(dates: Iterable<LocalDate>, bridge: ReadonlySet<LocalDate> = new Set()): number {
   const sorted = [...new Set(dates)].sort();
   let best = 0;
   let run = 0;
   let prev: LocalDate | null = null;
   for (const d of sorted) {
-    run = prev !== null && addDays(prev, 1) === d ? run + 1 : 1;
+    let next = prev === null ? null : addDays(prev, 1);
+    while (next !== null && next < d && bridge.has(next)) next = addDays(next, 1);
+    run = next === d ? run + 1 : 1;
     best = Math.max(best, run);
     prev = d;
   }
@@ -354,7 +361,12 @@ export function achievementStatsFromHistory(h: AchievementHistory): AchievementS
   s.teamPhoto = h.teamPhoto ? 1 : 0;
   s.defaultLineupsSet = h.defaultLineupsSet;
   s.tasksDone = games.reduce((n, g) => n + g.tasksDone, 0);
-  s.longestCheckStreak = longestRun(games.filter((g) => g.tasksDone > 0).map((g) => g.playedDate));
+  // An off day has no lineup, so it neither breaks nor extends the check-off streak.
+  const offDates = new Set(games.filter((g) => g.off === true).map((g) => g.playedDate));
+  s.longestCheckStreak = longestRun(
+    games.filter((g) => g.tasksDone > 0).map((g) => g.playedDate),
+    offDates,
+  );
 
   const perfect = (g: (typeof games)[number]) =>
     g.result === 'W' &&
@@ -398,7 +410,9 @@ export function achievementStatsFromHistory(h: AchievementHistory): AchievementS
     if (sr.result !== 'won') continue;
     if (sr.ironMan) s.ironManWins += 1;
     s.seriesWon += 1;
-    if (sr.wins === SERIES_LENGTH) s.sweeps += 1;
+    // Every game won: 7–0, or 6–0 in a week with an off day.
+    const offGames = games.filter((g) => g.seriesId === sr.id && g.off === true).length;
+    if (sr.wins === SERIES_LENGTH - offGames) s.sweeps += 1;
     const byNumber = new Map(games.filter((g) => g.seriesId === sr.id).map((g) => [g.gameNumber, g.result]));
     if ([1, 2, 3].every((n) => byNumber.get(n) === 'L')) s.reverseSweeps += 1;
     const firstSixWins = [1, 2, 3, 4, 5, 6].filter((n) => byNumber.get(n) === 'W').length;

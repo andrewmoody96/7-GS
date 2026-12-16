@@ -317,6 +317,7 @@ export function Clubhouse({ me }: { me: MeDto }) {
       <TeamPhoto me={me} />
       <PasswordSettings me={me} />
       <TimeZoneSettings me={me} />
+      <OffDaySettings me={me} />
       <dl className="facts">
         <div>
           <dt>Default {vocab.term.lockedAt.toLowerCase()}</dt>
@@ -392,6 +393,47 @@ function timeZones(current: string): string[] {
   } catch {
     return [current];
   }
+}
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+
+/** One standing off day a week (1 = Monday … 7 = Sunday), from the next week that hasn't started. */
+function OffDaySettings({ me }: { me: MeDto }) {
+  const updateMe = useUpdateMe();
+  const notify = useNotify();
+  const selectId = useId();
+  const hintId = useId();
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={selectId}>
+        {vocab.rest.settingsLegend}
+      </label>
+      <select
+        id={selectId}
+        className="input"
+        aria-describedby={hintId}
+        value={me.offDay ?? ''}
+        disabled={updateMe.isPending}
+        onChange={(e) => {
+          const offDay = e.target.value === '' ? null : Number(e.target.value);
+          updateMe.mutate(
+            { offDay },
+            { onSuccess: () => notify(vocab.rest.saved(offDay === null ? null : WEEKDAYS[offDay - 1]!), 'success') },
+          );
+        }}
+      >
+        <option value="">{vocab.rest.none}</option>
+        {WEEKDAYS.map((day, i) => (
+          <option key={day} value={i + 1}>
+            {day}
+          </option>
+        ))}
+      </select>
+      <p className="fine" id={hintId}>
+        {vocab.rest.settingsHint}
+      </p>
+    </div>
+  );
 }
 
 /** Follow the phone's time zone (the default), or keep a fixed one, e.g. home time while travelling. */

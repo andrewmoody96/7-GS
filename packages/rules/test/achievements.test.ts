@@ -145,6 +145,24 @@ describe('stats from history', () => {
     expect(s).toMatchObject({ gamesPlayed: 2, longestWinStreak: 2, bounceBacks: 0, longestCheckStreak: 1 });
   });
 
+  it('lets an off day bridge the check-off streak, and a 6–0 week with an off day is a sweep', () => {
+    const results: ('W' | null)[] = ['W', 'W', null, 'W', 'W', 'W', 'W'];
+    const games = results.map((r, i) => game(i, r, r === null ? { off: true } : {}));
+    const s = achievementStatsFromHistory({
+      ...base,
+      games,
+      series: [{ id: 's0', startDate: day(0), result: 'won', wins: 6, ironMan: true }],
+    });
+    expect(s).toMatchObject({ longestCheckStreak: 6, sweeps: 1, longestWinStreak: 6, gamesPlayed: 6 });
+    // A suspended no-decision is not an off day: it still breaks the streak, and 6–0 isn't a sweep.
+    const susp = achievementStatsFromHistory({
+      ...base,
+      games: results.map((r, i) => game(i, r)),
+      series: [{ id: 's0', startDate: day(0), result: 'won', wins: 6, ironMan: false }],
+    });
+    expect(susp).toMatchObject({ longestCheckStreak: 4, sweeps: 0 });
+  });
+
   it('judges finished series: sweeps, reverse sweeps, Game 7s and Iron Man weeks', () => {
     const week = (n: number, results: ('W' | 'L')[]) => results.map((r, i) => game(n * 7 + i, r));
     const sweep = week(0, ['W', 'W', 'W', 'W', 'W', 'W', 'W']);
