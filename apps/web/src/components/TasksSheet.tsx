@@ -8,7 +8,7 @@ import { LIMITS, type TaskKind } from '@7gs/rules';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { everyWeekLabel, useAddTask, useMeQuery, useTasksQuery, useWeekQuery, useWeeksQuery } from '../app/queries';
 import { weekdayShort } from '../lib/format';
-import { thresholdAfterAdding } from '../lib/game';
+import { isOffDay, thresholdAfterAdding } from '../lib/game';
 import { isLeaving } from '../lib/tasks';
 import { vocab } from '../vocab';
 import { benchHint, LineupOrBench, Stepper, Switch } from './Controls';
@@ -18,15 +18,15 @@ import { KindPicker, TaskGroup, TaskSheet } from './TaskViews';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
-/** Games still open to additions this week, today first. */
+/** Games still open to additions this week (the off day too: adding plays it), today first. */
 function schedulableGames(games: readonly GameDto[], today: string): GameDto[] {
   return games
-    .filter((g) => g.playedDate >= today && g.status !== 'final' && g.editPolicy !== 'closed')
+    .filter((g) => g.playedDate >= today && (isOffDay(g) || (g.status !== 'final' && g.editPolicy !== 'closed')))
     .sort((a, b) => (a.playedDate === b.playedDate ? a.slot - b.slot : a.playedDate < b.playedDate ? -1 : 1));
 }
 
 function dayLabel(game: GameDto, today: string, games: readonly GameDto[]): string {
-  const base = game.playedDate === today ? 'Today' : weekdayShort(game.playedDate);
+  const base = `${game.playedDate === today ? 'Today' : weekdayShort(game.playedDate)}${isOffDay(game) ? ` · ${vocab.rest.chip}` : ''}`;
   const doubleheader = games.some((g) => g.playedDate === game.playedDate && g.id !== game.id);
   return doubleheader ? `${base} G${game.slot}` : base;
 }
@@ -68,13 +68,15 @@ export function TasksSheet({ open, onClose }: { open: boolean; onClose: () => vo
   const game = games.find((g) => g.id === gameId) ?? null;
   const started = game?.editPolicy === 'additions_only';
   const isToday = game?.playedDate === today;
+  // The off day: adding plays it after all, always as a must-hit in the lineup.
+  const off = game !== null && isOffDay(game);
   const repeating = kind === 'recurring' ? repeatDays : [];
   // A day or a weekday picked: it can go in the lineup or on the bench.
-  const placing = game !== null || repeating.length > 0;
+  const placing = (game !== null && !off) || repeating.length > 0;
   const bench = placing && role === 'bench';
   // Once the week has started, a task added to today's lineup is always a must-hit.
-  const canChoose = !bench && ((game !== null && !(started && isToday)) || repeating.length > 0);
-  const required = started && isToday ? true : mustHit;
+  const canChoose = !bench && ((game !== null && !off && !(started && isToday)) || repeating.length > 0);
+  const required = off || (started && isToday) ? true : mustHit;
   const after = game ? thresholdAfterAdding(game, { taskId: '', points, required }) : 0;
   const toggleDay = (day: number) =>
     setRepeatDays((days) => (days.includes(day) ? days.filter((d) => d !== day) : [...days, day].sort((a, b) => a - b)));
@@ -93,7 +95,7 @@ export function TasksSheet({ open, onClose }: { open: boolean; onClose: () => vo
     add.mutate(
       {
         body: { name: name.trim(), points, kind },
-        schedule: game ? { game, required, role } : null,
+        schedule: game ? { game, required, role: off ? 'lineup' : role } : null,
         everyWeek: repeating.length > 0 && today ? { weekdays: repeating, required: mustHit, today, role } : null,
       },
       { onSuccess: onClose },
@@ -162,7 +164,9 @@ export function TasksSheet({ open, onClose }: { open: boolean; onClose: () => vo
               <p className="field__hint">
                 {game === null
                   ? 'Pick a day to add it to that day only.'
-                  : bench
+                  : off
+                    ? `${vocab.rest.playLede} It’s a ${vocab.term.required.toLowerCase()}: ${vocab.terms.threshold.toLowerCase()} becomes ${after}.`
+                    : bench
                     ? `On the ${vocab.term.bench.toLowerCase()}, ${vocab.terms.threshold.toLowerCase()} stays ${game.threshold}.`
                     : !started
                     ? `This week hasn’t started, so this is just planning: ${vocab.terms.threshold.toLowerCase()} becomes ${after} (${vocab.term.required.toLowerCase()}s plus half the rest).`

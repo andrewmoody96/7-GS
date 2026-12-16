@@ -478,6 +478,10 @@ One standing rest day a week, picked in Settings (None, or Monday–Sunday).
   Head Start or Review Week; it does apply in the playoffs and Exhibition.
 - **Scheduling:** makeups and suspension resumes never land on it; one-offs and carryovers
   skip it.
+- **Playing it anyway:** until the day ends, the player can add tasks to it (Play it anyway,
+  or pick it in Add task). It becomes a normal game with an empty lineup: everything added
+  is a must-hit, so runs to win is what they add up to. Emptied again before the week's
+  first pitch, it's the off day again; after that, lineups only grow, so it's played out.
 - **Badges:** Iron Man still counts. The off day bridges the check-off streak (neither
   breaks nor extends it), and 6–0 with an off day is a Sweep. Game 7 and Reverse Sweep
   need all seven games, so a week with an off day can't earn them.

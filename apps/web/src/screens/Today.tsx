@@ -177,7 +177,8 @@ function PostseasonLine({ series }: { series: SeriesDto | null }) {
 }
 
 /** Today is the week's off day: no lineup, so just what's next. */
-function OffDayCard({ game, series, today }: { game: GameSummaryDto; series: SeriesDto | null; today: LocalDate }) {
+function OffDayCard({ game, series, today }: { game: GameDto; series: SeriesDto | null; today: LocalDate }) {
+  const [adding, setAdding] = useState(false);
   const next = series?.games
     .filter((g) => g.playedDate > today && !isOffDay(g))
     .sort((a, b) => (a.playedDate === b.playedDate ? a.slot - b.slot : a.playedDate < b.playedDate ? -1 : 1))[0];
@@ -201,6 +202,10 @@ function OffDayCard({ game, series, today }: { game: GameSummaryDto; series: Ser
         )}
       </p>
       <p className="fine">{vocab.rest.blurb}</p>
+      <button type="button" className="btn btn--small offday__play" onClick={() => setAdding(true)}>
+        <IconPlus width={16} height={16} /> {vocab.rest.playAction}
+      </button>
+      <PinchHitSheet game={game} open={adding} onClose={() => setAdding(false)} />
     </section>
   );
 }

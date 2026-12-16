@@ -102,4 +102,48 @@ describe('off day (2.0)', () => {
     expect(none.games.some((g) => g.resultDetail === 'off')).toBe(false);
     expect((await t.ok('getMe', { token })).offDay).toBeNull();
   });
+
+  it('plays the off day after all once a must-hit is added: runs to win is just what was added', async () => {
+    const t = new TestApp(env.db, '2026-10-02T15:00:00Z');
+    const { token, ids } = await setup(t, 'offday-play@example.com');
+    await t.ok('updateMe', { token, body: { offDay: 3 } });
+    for (const date of ['2026-10-05', '2026-10-06']) await playDay(t, token, date);
+
+    // Wednesday, after the week's first pitch: the off day shows nothing to play.
+    t.at('2026-10-07', '10:00', CHICAGO);
+    const off = (await t.ok('getToday', { token })).games[0]!;
+    expect(off).toMatchObject({ resultDetail: 'off', status: 'final', entries: [] });
+
+    // Asking for a regular task still adds a must-hit there. Runs to win: its 2 runs.
+    const first = await t.ok('addPinchHitter', { token, params: { gameId: off.id }, body: { taskId: ids.Gym!, required: false } });
+    expect(first).toMatchObject({ status: 'scheduled', resultDetail: null, threshold: 2 });
+    expect(first.entries.map((e) => [e.taskName, e.required, e.role])).toEqual([['Gym', true, 'lineup']]);
+    const second = await t.ok('addPinchHitter', { token, params: { gameId: off.id }, body: { taskId: ids.Read!, required: true } });
+    expect(second.threshold).toBe(3);
+
+    // Play it like any game: do both and it's a W.
+    await playDay(t, token, '2026-10-07');
+    const series = await t.ok('getSeries', { token, params: { seriesId: off.seriesId } });
+    expect(series.games.find((g) => g.gameNumber === 3)).toMatchObject({ status: 'final', result: 'W', resultDetail: 'clean' });
+    expect(series).toMatchObject({ wins: 3, losses: 0 });
+  });
+
+  it('a played off day emptied while the week is still being planned goes back to off', async () => {
+    const t = new TestApp(env.db, '2026-10-02T15:00:00Z');
+    const { token, ids } = await setup(t, 'offday-undo@example.com');
+    await t.ok('updateMe', { token, body: { offDay: 3 } });
+    const week = await t.ok('getWeek', { token, params: { startDate: '2026-10-05' } });
+    const wed = week.games.find((g) => g.playedDate === '2026-10-07')!;
+
+    const played = await t.ok('addPinchHitter', { token, params: { gameId: wed.id }, body: { taskId: ids.Read!, required: true } });
+    expect(played).toMatchObject({ status: 'scheduled', threshold: 1, editPolicy: 'free' });
+    const back = await t.ok('patchLineup', { token, params: { gameId: wed.id }, body: { entries: [] } });
+    expect(back).toMatchObject({ status: 'final', resultDetail: 'off', entries: [] });
+
+    // A day that's over can't be played after all.
+    await t.ok('addPinchHitter', { token, params: { gameId: wed.id }, body: { taskId: ids.Gym!, required: true } });
+    await t.ok('patchLineup', { token, params: { gameId: wed.id }, body: { entries: [] } });
+    t.at('2026-10-08', '09:00', CHICAGO);
+    await t.fails('addPinchHitter', { token, params: { gameId: wed.id }, body: { taskId: ids.Gym!, required: true } }, 409);
+  });
 });

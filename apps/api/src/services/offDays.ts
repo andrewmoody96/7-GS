@@ -11,6 +11,8 @@ import { and, eq, gt, gte } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { games, lineupEntries, series, users, type GameRow, type SeriesRow, type UserRow } from '../db/schema';
 import { dropHoldsForGame } from './ilHolds';
+import { isDayOver } from './lineups';
+import { conflict } from '../errors';
 
 /** The off day a new series takes from the player's setting. */
 export function offDayForSeries(user: Pick<UserRow, 'offDay'>, number: number): number | null {
@@ -82,6 +84,37 @@ export async function applyOffDay(tx: Db, user: UserRow, row: SeriesRow, now: Da
         .where(eq(games.id, game.id));
     }
   }
+}
+
+/**
+ * The player wants to play on their off day after all: the game becomes an ordinary open
+ * game with an empty lineup (runs to win comes from what they add: every add is a must-hit).
+ * Only until the day ends. The caller adds the task.
+ */
+export async function playOffDay(tx: Db, user: UserRow, game: GameRow, now: Date): Promise<GameRow> {
+  if (game.resultDetail !== 'off') return game;
+  if (isDayOver(game, user, now)) throw conflict('GAME_FINAL', 'The game day is over.', 'DAY_OVER');
+  const [row] = await tx
+    .update(games)
+    .set({ status: 'scheduled', result: null, resultDetail: null, finalizedAt: null, threshold: 1, lineupBuiltAt: game.lineupBuiltAt ?? now })
+    .where(and(eq(games.id, game.id), eq(games.resultDetail, 'off')))
+    .returning();
+  return row ?? game;
+}
+
+/**
+ * A played off day emptied again while the week is still being planned goes back to
+ * being the off day (after the week's first pitch, lineups only grow, so it can't).
+ */
+export async function restOffDayIfEmpty(tx: Db, user: UserRow, row: SeriesRow, game: GameRow, now: Date): Promise<void> {
+  if (!shouldBeOff(row, game) || game.status !== 'scheduled' || game.lockedAt !== null) return;
+  const [entry] = await tx
+    .select({ id: lineupEntries.id })
+    .from(lineupEntries)
+    .where(and(eq(lineupEntries.gameId, game.id), eq(lineupEntries.role, 'lineup')))
+    .limit(1);
+  if (entry) return;
+  await applyOffDay(tx, user, row, now);
 }
 
 /**

@@ -204,6 +204,12 @@ export interface Vocab {
     saved: (weekday: string | null) => string;
     /** The Default Lineups row for that weekday. */
     defaultNote: string;
+    /** Day-chip suffix in Add task. */
+    chip: string;
+    playAction: string;
+    /** Adding a task to the off day plays it after all. */
+    playLede: string;
+    played: string;
   };
   tabs: { today: string; series: string; team: string; addTask: string };
   /** "1 run", "3 runs". */
@@ -462,6 +468,10 @@ export const baseball: Vocab = {
     none: 'None',
     saved: (day) => (day ? `Off day set to ${day}s, starting next week.` : 'Off day removed, starting next week.'),
     defaultNote: 'Off day · this lineup sits',
+    chip: 'Off',
+    playAction: 'Play it anyway',
+    playLede: 'It’s your off day. Add a task and you play it after all.',
+    played: 'You’re playing your off day.',
   },
   tabs: { today: 'Today', series: 'Series', team: 'Team', addTask: 'Add task' },
   runs: (n) => plural(n, 'run', 'runs'),

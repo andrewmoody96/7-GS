@@ -22,7 +22,9 @@ import {
   materializeLock,
   recordFirstPitch,
   refreshScore,
+  reloadGame,
 } from './lineups';
+import { playOffDay, restOffDayIfEmpty } from './offDays';
 import { loadUserSeries } from './seasons';
 import { seriesGames } from './standings';
 import { assertPlannable } from './weekCard';
@@ -104,6 +106,10 @@ export async function patchLineup(
     // Runs to win follows the new lineup (rules.lineupThreshold).
     const [row] = await tx.update(games).set({ threshold: await plannedThreshold(tx, game.id), minTasks: null }).where(eq(games.id, game.id)).returning();
     if (row) game = row;
+    // A played off day emptied again goes back to being the off day.
+    await restOffDayIfEmpty(tx, user, seriesRow, game, now);
+    game = await reloadGame(tx, game.id);
+    if (game.status === 'final') return game;
   }
   return refreshScore(tx, game);
 }
@@ -367,6 +373,11 @@ export async function pinchHit(
   required = true,
 ): Promise<GameRow> {
   let game = await loadUserGame(tx, user.id, gameId, { forUpdate: true });
+  // Adding to the off day plays it after all: everything added there is a must-hit.
+  if (game.resultDetail === 'off') {
+    game = await playOffDay(tx, user, game, now);
+    required = true;
+  }
   if (game.status === 'final') throw conflict('GAME_FINAL', 'This game is already final.');
   assertBuilt(game);
   assertNotFinal(game, user, now);

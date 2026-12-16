@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useAddPinchHitter, useAddToBench, useCreateTask, useMeQuery, useTasksQuery } from '../app/queries';
 import { useNotify } from '../app/toast';
 import { weekdayLong } from '../lib/format';
-import { addMath, benchOf } from '../lib/game';
+import { addMath, benchOf, isOffDay } from '../lib/game';
 import { vocab } from '../vocab';
 import { benchHint, LineupOrBench, Stepper, Switch } from './Controls';
 import { IconArrowRight, IconPlus } from './icons';
@@ -152,12 +152,14 @@ export function PinchHitSheet({ game, open, onClose, initialTaskId = null, initi
   const bench = candidates.filter((c) => c.onBench);
   const roster = candidates.filter((c) => !c.onBench);
   const promoting = initialTaskId !== null && selected?.onBench === true && selected.taskId === initialTaskId;
+  // The off day: anything added plays it after all, as a must-hit.
+  const off = isOffDay(game);
   // Onto the bench instead: roster tasks only, and runs to win doesn't move.
-  const toBench = !promoting && role === 'bench';
+  const toBench = !promoting && !off && role === 'bench';
   const pending = add.isPending || addBench.isPending;
   // A task added to today is always a must-hit; for a later day it's the user's choice.
   const laterDay = me.data ? game.playedDate > me.data.today : false;
-  const canChoose = laterDay && !promoting && !toBench;
+  const canChoose = laterDay && !promoting && !toBench && !off;
   const required = canChoose ? mustHit : true;
 
   const group = (title: string, list: Candidate[]) =>
@@ -217,7 +219,10 @@ export function PinchHitSheet({ game, open, onClose, initialTaskId = null, initi
                 {
                   onSuccess: (updated) => {
                     const message = required ? vocab.pinchHit.done : vocab.pinchHit.doneOptional;
-                    notify(message(selected.name, updated.threshold), 'success');
+                    notify(
+                      off ? `${vocab.rest.played} ${vocab.terms.threshold} is ${updated.threshold}.` : message(selected.name, updated.threshold),
+                      'success',
+                    );
                     onClose();
                   },
                 },
@@ -229,8 +234,16 @@ export function PinchHitSheet({ game, open, onClose, initialTaskId = null, initi
         </div>
       }
     >
-      {promoting ? null : <LineupOrBench value={role} onChange={setRole} name={`ph-role-${game.id}`} />}
-      <p className="lede">{toBench ? `${benchHint()} ${vocab.terms.threshold} stays ${game.threshold}.` : canChoose ? vocab.pinchHit.explainerLater : vocab.pinchHit.explainer}</p>
+      {promoting || off ? null : <LineupOrBench value={role} onChange={setRole} name={`ph-role-${game.id}`} />}
+      <p className="lede">
+        {off
+          ? `${vocab.rest.playLede} Everything you add is a ${vocab.term.required.toLowerCase()}, and ${vocab.terms.threshold.toLowerCase()} is what they add up to.`
+          : toBench
+            ? `${benchHint()} ${vocab.terms.threshold} stays ${game.threshold}.`
+            : canChoose
+              ? vocab.pinchHit.explainerLater
+              : vocab.pinchHit.explainer}
+      </p>
       {canChoose ? (
         <div className="field musthit-choice">
           <Switch label={vocab.pinchHit.mustHitSwitch} checked={mustHit} onChange={setMustHit} />
@@ -241,7 +254,7 @@ export function PinchHitSheet({ game, open, onClose, initialTaskId = null, initi
         <PinchHitMath game={game} add={{ taskId: selected.taskId, points: selected.points, required }} />
       ) : (
         <p className="phmath phmath--empty">
-          {vocab.terms.threshold} {game.threshold} · pick a {vocab.terms.task.toLowerCase()} to see the raise
+          {vocab.terms.threshold} {off ? 0 : game.threshold} · pick a {vocab.terms.task.toLowerCase()} to see the raise
         </p>
       )}
       {tasks.isPending ? <p className="loading-line">Loading your tasks…</p> : null}

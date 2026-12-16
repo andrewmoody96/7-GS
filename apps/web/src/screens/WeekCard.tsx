@@ -225,19 +225,20 @@ function DayColumn({
       ))}
       {games.length === 0 && moved.length === 0 ? <p className="empty-line">No game.</p> : null}
       {games.map((g) => (
-        <DayGame key={g.id} game={g} roster={roster} />
+        <DayGame key={g.id} game={g} roster={roster} today={today} />
       ))}
     </li>
   );
 }
 
-function DayGame({ game, roster }: { game: GameDto; roster: TaskDto[] }) {
-  if (isOffDay(game)) return <OffDayGame game={game} />;
+function DayGame({ game, roster, today }: { game: GameDto; roster: TaskDto[]; today: LocalDate }) {
+  if (isOffDay(game)) return <OffDayGame game={game} canPlay={game.playedDate >= today} />;
   return <PlayedDayGame game={game} roster={roster} />;
 }
 
-/** The week's off day: nothing to plan. */
-function OffDayGame({ game }: { game: GameDto }) {
+/** The week's off day: nothing to plan, unless you decide to play it after all. */
+function OffDayGame({ game, canPlay }: { game: GameDto; canPlay: boolean }) {
+  const [adding, setAdding] = useState(false);
   return (
     <article className="dayg dayg--off" aria-label={`${vocab.gameLabel(game.gameNumber)}: ${vocab.terms.offDay}`}>
       <div className="dayg__top">
@@ -248,6 +249,14 @@ function OffDayGame({ game }: { game: GameDto }) {
       </div>
       <GameStatusLine game={game} />
       <p className="fine">{vocab.rest.blurb}</p>
+      {canPlay ? (
+        <div className="dayg__actions">
+          <button type="button" className="btn btn--small" onClick={() => setAdding(true)}>
+            <IconPlus width={16} height={16} /> {vocab.rest.playAction}
+          </button>
+          <PinchHitSheet game={game} open={adding} onClose={() => setAdding(false)} />
+        </div>
+      ) : null}
     </article>
   );
 }

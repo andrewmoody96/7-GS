@@ -881,4 +881,19 @@ describe('mock backend off day', () => {
     const none = await api.call('getWeek', { params: { startDate: '2026-10-05' } });
     expect(none.games.some((g) => g.resultDetail === 'off')).toBe(false);
   });
+
+  it('plays the off day once a task is added (a must-hit), and an emptied planned off day rests again', async () => {
+    const { api } = setup('midseason');
+    await api.call('updateMe', { body: { offDay: 3 } });
+    const week = await api.call('getWeek', { params: { startDate: '2026-10-05' } });
+    const wed = week.games.find((g) => g.playedDate === '2026-10-07')!;
+    const task = week.games[0]!.entries.find((e) => e.role === 'lineup')!;
+
+    const played = await api.call('addPinchHitter', { params: { gameId: wed.id }, body: { taskId: task.taskId, required: false } });
+    expect(played).toMatchObject({ status: 'scheduled', resultDetail: null, threshold: task.points, editPolicy: 'free' });
+    expect(played.entries.map((e) => [e.taskId, e.required, e.role])).toEqual([[task.taskId, true, 'lineup']]);
+
+    const rested = await api.call('patchLineup', { params: { gameId: wed.id }, body: { entries: [] } });
+    expect(rested).toMatchObject({ status: 'final', resultDetail: 'off', entries: [] });
+  });
 });

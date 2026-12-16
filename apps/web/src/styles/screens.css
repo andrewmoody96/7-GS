@@ -2555,3 +2555,7 @@ button.cell:hover {
   max-width: 34ch;
   margin: 4px 0 0;
 }
+
+.offday__play {
+  margin-top: 10px;
+}

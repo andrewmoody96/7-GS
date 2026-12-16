@@ -378,6 +378,26 @@ function applyOffDay(world: UserWorld, series: SeriesRow, now: Date): void {
   }
 }
 
+/** Play the off day after all (services/offDays.playOffDay): an open game, empty lineup. */
+function playOffDay(world: UserWorld, game: GameRow, now: Date): void {
+  if (game.resultDetail !== 'off') return;
+  assertBeforeMidnight(world, game, now);
+  game.status = 'scheduled';
+  game.result = null;
+  game.resultDetail = null;
+  game.finalizedAt = null;
+  if (game.snapshot) game.snapshot.threshold = 1;
+}
+
+/** A played off day emptied while the week is still being planned is the off day again. */
+function restOffDayIfEmpty(world: UserWorld, game: GameRow, now: Date): void {
+  const series = world.series.find((s) => s.id === game.seriesId);
+  if (!series || series.offDay !== game.gameNumber || game.slot !== 1 || game.postponed || game.suspended) return;
+  if (game.status !== 'scheduled' || game.lockedAt !== null) return;
+  if (game.entries.some((e) => e.role === 'lineup')) return;
+  applyOffDay(world, series, now);
+}
+
 /** Save the standing off day and apply it to every week that hasn't begun. */
 export function setOffDay(world: UserWorld, offDay: number | null, now: Date): void {
   world.user.offDay = offDay;
@@ -1709,6 +1729,7 @@ export function patchLineup(world: UserWorld, env: Env, gameId: string, patch: L
     // Runs to win follows the new lineup (rules.lineupThreshold).
     game.snapshot.threshold = plannedThreshold(game);
     game.snapshot.minTasks = null;
+    restOffDayIfEmpty(world, game, now);
   }
   return toGameDto(world, game, now);
 }
@@ -1923,6 +1944,11 @@ export function suspendGame(world: UserWorld, env: Env, gameId: string, resumeDa
 /** POST /games/:id/pinch-hitters: a new must-hit (or a promoted bench task) until the game is final. */
 export function pinchHitter(world: UserWorld, env: Env, gameId: string, taskId: string, now: Date, required = true): GameDto {
   const game = findGame(world, gameId);
+  // Adding to the off day plays it after all: everything added there is a must-hit.
+  if (game.resultDetail === 'off') {
+    playOffDay(world, game, now);
+    required = true;
+  }
   assertNotFinal(game);
   assertBeforeMidnight(world, game, now);
   if (!game.lineupBuiltAt || !game.snapshot) {

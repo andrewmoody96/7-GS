@@ -140,10 +140,12 @@ export function thresholdAfterAdding(
 
 /** "Runs to win 4 → 6" (and the opponent's answer) before a task is added. */
 export function addMath(
-  game: Pick<GameDto, 'entries' | 'ilHolds' | 'threshold' | 'editPolicy'>,
+  game: Pick<GameDto, 'entries' | 'ilHolds' | 'threshold' | 'editPolicy'> & Partial<Pick<GameDto, 'resultDetail'>>,
   add: { taskId: string; points: number; required: boolean },
 ) {
   const after = thresholdAfterAdding(game, add);
+  // The off day starts from nothing: runs to win is just what's added.
+  if (game.resultDetail === 'off') return { before: 0, after, opponentBefore: 0, opponentAfter: opponentScore(after) };
   return { before: game.threshold, after, opponentBefore: opponentScore(game.threshold), opponentAfter: opponentScore(after) };
 }
 
