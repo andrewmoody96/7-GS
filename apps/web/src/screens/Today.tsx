@@ -25,6 +25,7 @@ import { IconCap, IconChevronRight, IconTrophy, IconEdit, IconLock, IconPause, I
 import { Jumbotron } from '../components/Jumbotron';
 import { Lineup } from '../components/Lineup';
 import { LineupEditor, type EditorState } from '../components/LineupEditor';
+import { HelpButton } from '../components/Help';
 import { PinchHitSheet } from '../components/PinchHitSheet';
 import { RainoutSheet } from '../components/RainoutSheet';
 import { RallySheet } from '../components/RallySheet';
@@ -387,10 +388,17 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
             <p className="callout__title">
               <span className="tag tag--pregame">{vocab.lock.pregame}</span>
               {game.lockTime ? vocab.lock.firstPitchAt(formatTimeOfDay(game.lockTime)) : vocab.lock.firstPitchOnCheckoff}
-            </p>
-            <p className="callout__hint">
-              {additionsOnly ? 'The week has started: you can add tasks, not remove them. ' : ''}
-              {vocab.lock.firstCheckoffLocks}
+              <HelpButton title={vocab.lock.pregame}>
+                <p>{vocab.lock.firstCheckoffLocks}</p>
+                {game.lockTime ? <p>It also locks by itself at {formatTimeOfDay(game.lockTime)}.</p> : null}
+                <p>
+                  Until then, today’s lineup is still yours to change
+                  {additionsOnly ? ', within the week’s rule: the week has started, so you can add tasks, not remove them.' : '.'}
+                </p>
+                <p>
+                  <strong>{vocab.lock.lockNow}</strong> locks it now. Once it’s locked, {vocab.term.bench.toLowerCase()} tasks can sub in.
+                </p>
+              </HelpButton>
             </p>
             <div className="callout__actions">
               {game.editPolicy === 'free' ? (
@@ -446,8 +454,19 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
             <header className="card__head">
               <h2 id={`lineup-${game.id}`} className="card__title">
                 {vocab.terms.lineup}
+                <HelpButton title={`The ${vocab.terms.lineup.toLowerCase()}`}>
+                  <p>
+                    Today’s tasks. Check one off to score its {vocab.term.points.toLowerCase()}. You win the day when you reach{' '}
+                    <strong>{vocab.terms.threshold.toLowerCase()}</strong> and finish every{' '}
+                    <strong>{vocab.term.required.toLowerCase()}</strong>. The day ends at midnight.
+                  </p>
+                  <p>
+                    {vocab.terms.threshold} is every {vocab.term.required.toLowerCase()}’s {vocab.term.points.toLowerCase()} plus half of
+                    everything else, rounded up. You never have to do it all.
+                  </p>
+                </HelpButton>
               </h2>
-              <p className="card__sub">{final ? vocab.term.final : vocab.flavor.lineupOrder}</p>
+              {final ? <p className="card__sub">{vocab.term.final}</p> : null}
               {raise > 0 ? (
                 <p className="raiseline">
                   <IconStar width={14} height={14} />

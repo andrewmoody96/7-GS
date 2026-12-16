@@ -16,6 +16,7 @@ import { Tile } from '../components/Tile';
 import { formatDate, formatMonthDay, formatRange, weekdayShort } from '../lib/format';
 import { situationKeys, statusOfSeries } from '../lib/game';
 import { isPostseason, seedsLine, weekName } from '../lib/playoffs';
+import { HelpButton } from '../components/Help';
 import { vocab } from '../vocab';
 import { ordinal } from './LeagueStandings';
 
@@ -131,8 +132,18 @@ export function SeriesView({ series: s, back }: { series: SeriesDto; back?: Reac
         <header className="card__head">
           <h2 id="gamelog-title" className="card__title">
             Game log
+            <HelpButton title={s.number === 0 ? vocab.headStart.name : 'The series'}>
+              {s.number === 0 ? (
+                <p>{vocab.headStart.blurb}</p>
+              ) : (
+                <>
+                  <p>One game a day, seven a week. First to 4 wins the series.</p>
+                  <p>All 7 are played, and every game counts toward your season record.</p>
+                  {isPostseason(s) ? <p>In the playoffs, win the series to move on to the next round.</p> : null}
+                </>
+              )}
+            </HelpButton>
           </h2>
-          <p className="card__sub">{s.number === 0 ? vocab.headStart.blurb : 'First to 4 wins the series. All 7 are played.'}</p>
         </header>
         <ol className="gamelog">
           {s.games.map((g) => {

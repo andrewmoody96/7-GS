@@ -4,10 +4,11 @@
 import type { GameDto, GameSummaryDto, TaskDto, WeekDto, WeekSummaryDto } from '@7gs/contracts';
 import { localDateOf, weekday, weekDates, type LocalDate } from '@7gs/rules';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useNow, useTimeZone } from '../app/hooks';
 import { usePatchLineup, useTasksQuery, useWeekQuery, useWeeksQuery } from '../app/queries';
 import { EntryPills } from '../components/EntryPills';
+import { HelpButton } from '../components/Help';
 import { IconCheck, IconEdit, IconLock, IconPlus, IconStar } from '../components/icons';
 import { LineupEditor, type EditorState } from '../components/LineupEditor';
 import { PinchHitSheet } from '../components/PinchHitSheet';
@@ -155,14 +156,20 @@ function WeekView({
         </span>
         <div>
           <p className="weekbanner__title">
-            {w.locked ? vocab.week.lockedTitle : vocab.week.planningTitle}
+            <span>
+              {w.locked ? vocab.week.lockedTitle : vocab.week.planningTitle}
+              <HelpButton title={w.locked ? vocab.week.lockedTitle : vocab.week.planningTitle}>
+                <p>{w.locked ? vocab.week.lockedBlurb : vocab.week.planningBlurb(firstPitchLine(w))}</p>
+                <p>
+                  Changes here are for these days only and don’t repeat. Next week’s days open here on Friday. For a task you want
+                  every week, add it to <Link to="/team/rotation">Default Lineups</Link>.
+                </p>
+              </HelpButton>
+            </span>
             <span className="weekbanner__range">
               {isPostseason(w.series) ? weekName(w.series) : vocab.seriesName(w.series.number)}
               {isPostseason(w.series) ? ` · vs ${w.series.opponent.name}` : ''} · {formatRange(w.games[0]?.playedDate ?? w.startDate, w.endDate)}
             </span>
-          </p>
-          <p className="weekbanner__blurb">
-            {w.locked ? vocab.week.lockedBlurb : vocab.week.planningBlurb(firstPitchLine(w))}
           </p>
           {w.locked && w.lockedAt ? (
             <p className="weekbanner__fine">

@@ -19,7 +19,7 @@ import {
   useTasksQuery,
 } from '../app/queries';
 import { useTasksModal } from '../app/tasksModal';
-import { IconChevronRight, IconInfo, IconWarning } from '../components/icons';
+import { IconChevronRight, IconWarning } from '../components/icons';
 import { RemindersCard } from '../components/RemindersCard';
 import { initialPlan, samePlan, WeekPlanGrid, weekPlanBodies } from '../components/WeekPlanGrid';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
@@ -31,6 +31,7 @@ import { vocab } from '../vocab';
 import { Clubhouse, GoalCard, Pace, seasonStatItems, seasonStatusLabel, seasonTotals, StatGrid, Standings, type StatItem } from './Season';
 import { ordinal, TeamMark } from './LeagueStandings';
 import { WeekCardView } from './WeekCard';
+import { HelpButton } from '../components/Help';
 import { TeamBadge } from '../components/Badges';
 import { ReleaseNoteView } from '../components/WhatsNew';
 import { APP_VERSION, latestVersionOf, RELEASES, SINCE_LAST_MAJOR, versionLabel } from '../releaseNotes';
@@ -52,9 +53,12 @@ function SubPage({
   title,
   className,
   inManagement = false,
+  help,
   children,
 }: {
   title: string;
+  /** What the page is for, behind a (?) beside the title. */
+  help?: ReactNode;
   className?: string;
   /** Under Management: the breadcrumb runs Team / Management /. */
   inManagement?: boolean;
@@ -73,7 +77,10 @@ function SubPage({
               </>
             ) : null}
           </p>
-          <h1 className="screen__title">{title}</h1>
+          <h1 className="screen__title">
+            {title}
+            {help ? <HelpButton title={title}>{help}</HelpButton> : null}
+          </h1>
         </div>
       </header>
       {children}
@@ -343,16 +350,6 @@ function TeamLink({ to, title, sub }: { to: string; title: string; sub: string }
 export function LineupsScreen() {
   return (
     <SubPage title={TEAM_SECTIONS.lineups} className="screen--board" inManagement>
-      <aside className="explainer explainer--plan">
-        <IconInfo />
-        <div>
-          <p className="explainer__title">Only this week</p>
-          <p>
-            Changes here are for these days only and don’t repeat. Next week’s days open here on Friday. For a task you want
-            every week, add it to <Link to="/team/rotation">{TEAM_SECTIONS.rotation}</Link>.
-          </p>
-        </div>
-      </aside>
       <WeekCardView />
     </SubPage>
   );
@@ -395,7 +392,19 @@ export function ChangesScreen() {
 
 export function RotationScreen() {
   return (
-    <SubPage title={TEAM_SECTIONS.rotation} inManagement>
+    <SubPage
+      title={TEAM_SECTIONS.rotation}
+      inManagement
+      help={
+        <>
+          <p>Every week starts here: a new week copies these when it opens (next week opens Friday).</p>
+          <p>
+            Saving also updates those days on weeks already open, unless the week has started. To change one day only, use{' '}
+            <Link to="/team/lineups">{TEAM_SECTIONS.lineups}</Link>.
+          </p>
+        </>
+      }
+    >
       <Rotation />
     </SubPage>
   );
@@ -624,16 +633,6 @@ function Rotation() {
   const saved = starters.data ?? [];
   return (
     <section aria-label={vocab.flavor.rotation}>
-      <aside className="explainer explainer--plan">
-        <IconInfo />
-        <div>
-          <p className="explainer__title">Every week starts here</p>
-          <p>
-            A new week copies these when it opens (next week opens Friday). Saving also updates those days on weeks already open,
-            unless the week has started. To change one day only, use <Link to="/team/lineups">{TEAM_SECTIONS.lineups}</Link>.
-          </p>
-        </div>
-      </aside>
       <WeekPlanCard
         // A fresh plan whenever the saved lineups change (after a save, or a day edited below).
         key={saved.map((s) => `${s.weekday}:${s.lineup.map((l) => `${l.taskId}${l.required ? '!' : ''}`).join(',')}`).join('|')}

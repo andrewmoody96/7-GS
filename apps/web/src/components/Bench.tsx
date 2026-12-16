@@ -4,6 +4,7 @@ import { useAddToBench, useSubstitute, useTasksQuery } from '../app/queries';
 import { formatTime } from '../lib/format';
 import { benchOf, lineupOf, subbedOutOf } from '../lib/game';
 import { vocab } from '../vocab';
+import { HelpButton } from './Help';
 import { IconStar, IconSwap } from './icons';
 import { PinchHitSheet } from './PinchHitSheet';
 import { Sheet } from './Sheet';
@@ -53,16 +54,23 @@ export function Bench({ game, locked, final }: BenchProps) {
       <header className="card__head">
         <h2 id={`bench-${game.id}`} className="card__title">
           {vocab.term.bench}
+          <HelpButton title={`The ${vocab.term.bench.toLowerCase()}`}>
+            <p>
+              {vocab.term.bench} tasks are on standby. They don’t score on their own, and they don’t count toward {target}.
+            </p>
+            <p>
+              <strong>Sub one in</strong> from {lockedAt} on, for a task in the lineup that isn’t a {must} and isn’t done yet. It takes
+              that spot and scores its own {points}; {target} stays the same.
+            </p>
+            {game.editPolicy === 'free' ? null : (
+              <p>
+                <strong>{vocab.pinchHit.makeMustHit}</strong> moves it into the lineup as a {must}: {target} goes up by its {points}.
+              </p>
+            )}
+            <p>Not sure you’ll get to something? The {vocab.term.bench.toLowerCase()} is the place for it.</p>
+          </HelpButton>
         </h2>
-        <p className="card__sub">
-          {canSub
-            ? `Swap one in for a task that isn’t a ${must} or done yet. It scores its own ${points}; ${target} stays the same.`
-            : final
-              ? 'Didn’t play.'
-              : canPromote
-                ? `Bench tasks don’t score. Sub one in from ${lockedAt}, or ${vocab.pinchHit.makeMustHit.toLowerCase()} now (${target} goes up by its ${points}).`
-                : `Bench tasks don’t score. Sub one in from ${lockedAt}.`}
-        </p>
+        {final ? <p className="card__sub">Didn’t play.</p> : null}
       </header>
       {bench.length === 0 ? <p className="empty-line">No one on the bench yet.</p> : null}
       <ul className="benchlist">

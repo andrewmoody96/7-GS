@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMeQuery, usePutStarter, useStartersQuery, useTasksQuery } from '../app/queries';
 import { Switch } from '../components/Controls';
 import { AddFromRoster, RunsToWinLine, SlotList, Warnings, type EditorSlot } from '../components/LineupEditor';
-import { IconInfo } from '../components/icons';
+import { HelpButton } from '../components/Help';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { formatTimeOfDay } from '../lib/format';
 import { vocab } from '../vocab';
@@ -109,20 +109,15 @@ function StarterForm({
           </p>
           <h1 className="screen__title">
             {dayName}
+            <HelpButton title={`Your default ${dayName}`}>
+              <p>
+                Every new week’s {dayName} starts with this lineup. To change just one {dayName}, edit it on{' '}
+                <Link to="/team/lineups">This Week</Link> instead.
+              </p>
+            </HelpButton>
           </h1>
         </div>
       </header>
-
-      <aside className="explainer">
-        <IconInfo />
-        <div>
-          <p className="explainer__title">Your default {dayName}</p>
-          <p>
-            Every new week’s {dayName} starts with this lineup. To change just one {dayName}, edit it on{' '}
-            <Link to="/team/lineups">This Week</Link> instead.
-          </p>
-        </div>
-      </aside>
 
       <section className="card form">
         <div className="field">
