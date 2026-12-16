@@ -227,6 +227,7 @@ export class MockBackend {
       if (patch.theme !== undefined) w.user.theme = patch.theme;
       if (patch.seenRelease !== undefined) w.user.seenRelease = patch.seenRelease;
       if (patch.setupDone === true) w.user.setupDone = true;
+      if (patch.offDay !== undefined) engine.setOffDay(w, patch.offDay, now);
       return engine.toMeDto(w, now);
     },
     // The demo signs straight in and never stores a password; it only notes one was set.

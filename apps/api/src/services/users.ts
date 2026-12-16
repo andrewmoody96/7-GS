@@ -8,6 +8,7 @@ import { uuidv7 } from '../ids';
 import { allowancesView } from './allowances';
 import { ensureSeason, seasonStatusOn, syncSeasons } from './calendar';
 import { ensureStarters } from './starters';
+import { setOffDay } from './offDays';
 import { hashPassword, verifyPassword } from './passwords';
 
 const DISPLAY_NAME_MAX = 40;
@@ -81,6 +82,7 @@ export async function meView(tx: Db, user: UserRow, now: Date): Promise<MeDto> {
     headStartFrom: user.headStartFrom,
     seasonStarts: user.seasonStarts,
     defaultLockTime: user.defaultLockTime,
+    offDay: user.offDay,
     theme: themeOf(user),
     avatar: (await tx.select({ image: userAvatars.image }).from(userAvatars).where(eq(userAvatars.userId, user.id)))[0]?.image ?? null,
     seenRelease: user.seenRelease,
@@ -107,9 +109,14 @@ export async function updateMe(tx: Db, user: UserRow, patch: MePatchDto, now: Da
   if (patch.theme !== undefined) set.theme = patch.theme;
   if (patch.seenRelease !== undefined) set.seenRelease = patch.seenRelease;
   if (patch.setupDone === true && user.setupDoneAt === null) set.setupDoneAt = now;
-  if (Object.keys(set).length === 0) return user;
-  const [row] = await tx.update(users).set(set).where(eq(users.id, user.id)).returning();
-  return row ?? user;
+  let saved = user;
+  if (Object.keys(set).length > 0) {
+    const [row] = await tx.update(users).set(set).where(eq(users.id, user.id)).returning();
+    saved = row ?? user;
+  }
+  // 2.0: the off day moves from next week on (services/offDays).
+  if (patch.offDay !== undefined && patch.offDay !== saved.offDay) saved = await setOffDay(tx, saved, patch.offDay, now);
+  return saved;
 }
 
 /** Replace the team photo (validated by contracts AvatarUpload). */

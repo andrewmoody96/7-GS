@@ -16,6 +16,8 @@ export interface SuspensionGame {
   /** Already moved once (rained out or suspended); it can't move again. */
   postponed: boolean;
   suspended?: boolean;
+  /** 2.0: the player's off day. Nothing resumes on it. */
+  off?: boolean;
 }
 
 export const SUSPENSION_INELIGIBLE_REASONS = [
@@ -72,7 +74,7 @@ export function suspensionOptions(input: SuspensionInput): SuspensionOptions {
 
   const seriesEnd = addDays(startOfWeek(game.scheduledDate), SERIES_LENGTH - 1);
   const hostsMakeup = new Set(
-    seriesGames.filter((g) => (g.postponed || g.suspended) && g.id !== game.id).map((g) => g.playedDate),
+    seriesGames.filter((g) => ((g.postponed || g.suspended) && g.id !== game.id) || g.off === true).map((g) => g.playedDate),
   );
   const resumeDates: LocalDate[] = [];
   let d = addDays(game.playedDate, 1);

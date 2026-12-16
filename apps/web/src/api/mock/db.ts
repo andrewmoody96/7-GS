@@ -41,6 +41,8 @@ export interface UserRow {
   setupDone?: boolean;
   /** Where 2.0 begins (rules PlayoffsFrom); absent = Season 1, so the demo is all 2.0. */
   playoffsFrom?: { season: number; fromSeries: number };
+  /** 2.0: the standing weekly off day (ISO weekday); absent = none. */
+  offDay?: number | null;
   createdAt: string;
 }
 
@@ -97,6 +99,8 @@ export interface SeriesRow {
   /** Set once all seven games are final and the series has been closed out. */
   closedAt: string | null;
   ironMan: boolean | null;
+  /** 2.0: this week's off day (ISO weekday), kept once the week begins; absent = none. */
+  offDay?: number | null;
 }
 
 export interface EntryRow {

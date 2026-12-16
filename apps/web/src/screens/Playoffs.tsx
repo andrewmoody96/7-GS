@@ -135,7 +135,7 @@ function ConferenceBracket({ b, index, tonight }: { b: BracketDto; index: 0 | 1;
           {final ? (
             <SeriesBox x={final} tonight={tonight} />
           ) : (
-            <Pending lines={['Winner (1) v. (4)', 'Winner (2) v. (3)']} note={started ? 'Next week' : 'Week 11'} />
+            <Pending lines={['Winner (1) vs (4)', 'Winner (2) vs (3)']} note={started ? 'Next week' : 'Week 11'} />
           )}
         </div>
       </div>

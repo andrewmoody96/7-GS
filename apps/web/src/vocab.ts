@@ -134,6 +134,9 @@ export interface Vocab {
     suspended: string;
     noDecision: string;
     noDecisionShort: string;
+    /** 2.0: the weekly off day, a no-decision. */
+    offDay: string;
+    offDayShort: string;
     noDecisions: string;
     weekLocked: string;
   };
@@ -369,6 +372,8 @@ export const baseball: Vocab = {
     suspended: 'Suspended',
     noDecision: 'No decision',
     noDecisionShort: 'ND',
+    offDay: 'Off day',
+    offDayShort: 'OFF',
     noDecisions: 'No decisions',
     weekLocked: 'Week locked',
   },
@@ -465,6 +470,7 @@ export const baseball: Vocab = {
     no_appeal: 'Loss',
     rally: 'Rally W',
     suspended: 'Suspended · no decision',
+    off: 'Off day',
   },
   resultDetailShort: {
     clean: '',
@@ -473,6 +479,7 @@ export const baseball: Vocab = {
     no_appeal: '',
     rally: 'Rally',
     suspended: 'ND',
+    off: 'OFF',
   },
   gameStatus: { scheduled: 'Pregame', live: 'Live', final: 'Final' },
   phase: { preseason: 'Spring Training', season: 'Season', offseason: 'Review Week' },

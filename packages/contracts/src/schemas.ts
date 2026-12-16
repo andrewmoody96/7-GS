@@ -120,6 +120,8 @@ export const Me = z.object({
   /** The starts chosen for Season 2 on, in order. */
   seasonStarts: z.array(SeasonStart),
   defaultLockTime: TimeOfDay.nullable(),
+  /** 2.0: the standing weekly off day (ISO weekday, 1 = Mon … 7 = Sun), a no-decision; null = none. */
+  offDay: z.number().int().min(1).max(7).nullable(),
   /** Sport theme: words and look only, never the rules. */
   theme: z.enum(THEMES),
   /** The team photo as a data: URL, or null for the initials badge. */
@@ -143,6 +145,8 @@ export const MePatch = z
     timezone: TimeZone,
     timezoneAuto: z.boolean(),
     defaultLockTime: TimeOfDay.nullable(),
+    /** Applies from next week; the week being played keeps its off day. */
+    offDay: z.number().int().min(1).max(7).nullable(),
     theme: z.enum(THEMES),
     seenRelease: z.string().min(1).max(32),
     /** Mark the guided setup finished (or skipped). There's no un-finishing it. */

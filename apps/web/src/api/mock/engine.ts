@@ -54,6 +54,7 @@ import {
   nextSeasonStartFor,
   seasonScheduled,
   isGameDay,
+  isNoDecisionDetail,
   IL_MIN_DAYS,
   ilMinUntil,
   ilReturnDate,
@@ -233,7 +234,8 @@ function toSeriesGameState(world: UserWorld, g: GameRow): SeriesGameState {
     postponed: g.postponed,
       suspended: g.suspended,
     result,
-    noDecision: final && g.resultDetail === 'suspended',
+    noDecision: final && isNoDecisionDetail(g.resultDetail),
+    off: final && g.resultDetail === 'off',
     runDiff,
   };
 }
@@ -310,6 +312,7 @@ function ensureSeries(
     series.opponent = { seed: opp.seed, name: opp.name, colors: [opp.colors[0], opp.colors[1]] };
     series.opponentSlot = slot;
   }
+  series.offDay = number >= 1 ? (world.user.offDay ?? null) : null;
   world.series.push(series);
   for (let i = 0; i < SERIES_LENGTH; i++) {
     const date = addDays(startDate, i);
@@ -341,7 +344,49 @@ function ensureSeries(
       finalEffects: null,
     });
   }
+  applyOffDay(world, series, now);
   return series;
+}
+
+// ── 2.0: the weekly off day (services/offDays) ──────────────────────────────
+
+/** Make the week's games match its off day: that game is a no-decision ('off') from the start. */
+function applyOffDay(world: UserWorld, series: SeriesRow, now: Date): void {
+  for (const game of gamesOfSeries(world, series.id)) {
+    const should = (series.offDay ?? null) !== null && game.gameNumber === series.offDay && !game.postponed && !game.suspended && game.slot === 1;
+    const off = game.resultDetail === 'off';
+    if (should && !off && game.status === 'scheduled' && game.lockedAt === null) {
+      game.entries = [];
+      game.ilHolds = [];
+      game.snapshot = { starterName: 'Off day', threshold: 1, minTasks: null, lockTime: null };
+      game.lineupBuiltAt = game.lineupBuiltAt ?? iso(now);
+      game.status = 'final';
+      game.result = null;
+      game.resultDetail = 'off';
+      game.runs = 0;
+      game.tasksDone = 0;
+      game.missedRequired = 0;
+      game.rallyDeadline = null;
+      game.finalizedAt = iso(now);
+    } else if (!should && off) {
+      game.snapshot = null;
+      game.lineupBuiltAt = null;
+      game.status = 'scheduled';
+      game.resultDetail = null;
+      game.finalizedAt = null;
+    }
+  }
+}
+
+/** Save the standing off day and apply it to every week that hasn't begun. */
+export function setOffDay(world: UserWorld, offDay: number | null, now: Date): void {
+  world.user.offDay = offDay;
+  const today = todayOf(world, now);
+  for (const series of world.series) {
+    if (series.number < 1 || series.startDate <= today) continue;
+    series.offDay = offDay;
+    applyOffDay(world, series, now);
+  }
 }
 
 function grantMonthly(world: UserWorld, env: Env, month: string): void {
@@ -1432,6 +1477,7 @@ export function toMeDto(world: UserWorld, now: Date): MeDto {
     headStartFrom: headStartFrom(user),
     seasonStarts: user.seasonStarts ?? [],
     defaultLockTime: user.defaultLockTime,
+    offDay: user.offDay ?? null,
     theme: user.theme ?? 'baseball',
     today,
     position: calendarPosition(user, today),
@@ -1724,6 +1770,7 @@ function toRainoutGame(g: GameRow): RainoutGame {
     postponed: g.postponed,
     status: g.status,
     lockedAt: g.lockedAt,
+    off: g.resultDetail === 'off',
   };
 }
 
@@ -1787,6 +1834,7 @@ function toSuspensionGame(g: GameRow): SuspensionGame {
     result: g.result,
     postponed: g.postponed,
     suspended: g.suspended,
+    off: g.resultDetail === 'off',
   };
 }
 

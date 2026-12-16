@@ -19,6 +19,7 @@ function toRainoutGame(game: GameRow): RainoutGame {
     playedDate: game.playedDate,
     postponed: game.postponed,
     suspended: game.suspended,
+    off: game.resultDetail === 'off',
     status: game.status,
     lockedAt: game.lockedAt,
   };

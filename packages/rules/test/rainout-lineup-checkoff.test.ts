@@ -40,6 +40,13 @@ describe('rainouts', () => {
     expect(options.ok && options.makeupDates).toEqual(['2026-10-08', '2026-10-09', '2026-10-10', '2026-10-11']);
   });
 
+  it('never puts a makeup on the off day (2.0)', () => {
+    const games = week();
+    games[4] = { ...games[4]!, off: true, status: 'final' };
+    const options = rainoutOptions({ game: games[2]!, seriesGames: games, allowancesAvailable: 1, today: '2026-10-07' });
+    expect(options.ok && options.makeupDates).toEqual(['2026-10-08', '2026-10-10', '2026-10-11']);
+  });
+
   it('can be called ahead of time for a future game', () => {
     const games = week();
     const options = rainoutOptions({ game: games[4]!, seriesGames: games, allowancesAvailable: 1, today: '2026-10-05' });
