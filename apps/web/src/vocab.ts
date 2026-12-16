@@ -458,11 +458,10 @@ export const baseball: Vocab = {
     blurb: 'Your off day: no lineup and no decision. Neither a W nor an L; streaks hold.',
     todayLine: 'No game today. Rest up.',
     settingsLegend: 'Off day',
-    settingsHint:
-      'One day a week with no game: a no-decision, not a W. It starts next week, and anything planned for that day next week is cleared. Not in the Head Start or Review Week.',
+    settingsHint: 'One day a week with no game: a no-decision, not a W. Starts next week; anything planned for that day is cleared.',
     none: 'None',
     saved: (day) => (day ? `Off day set to ${day}s, starting next week.` : 'Off day removed, starting next week.'),
-    defaultNote: 'Off day: this lineup sits. Change it in Settings.',
+    defaultNote: 'Off day · this lineup sits',
   },
   tabs: { today: 'Today', series: 'Series', team: 'Team', addTask: 'Add task' },
   runs: (n) => plural(n, 'run', 'runs'),

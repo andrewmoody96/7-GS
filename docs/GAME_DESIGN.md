@@ -466,6 +466,22 @@ Baseball's rule for a game stopped partway through: it isn't a loss; it resumes 
   played out like any other.
 - Iron Man requires a week with no Rainouts **and** no Suspended games.
 
+### Off day (2.0)
+
+One standing rest day a week, picked in Settings (None, or Monday–Sunday).
+
+- **What it is:** that day's game is a **no-decision** from the start: no lineup, no
+  reminders, neither a W nor an L. The series is six games; first to 4, and a 3–3 split
+  goes to run differential like any no-decision week.
+- **When it applies:** from the next week that hasn't started. Anything planned for that
+  day in a week already open is cleared (it comes back if the off day moves). Not in the
+  Head Start or Review Week; it does apply in the playoffs and Exhibition.
+- **Scheduling:** makeups and suspension resumes never land on it; one-offs and carryovers
+  skip it.
+- **Badges:** Iron Man still counts. The off day bridges the check-off streak (neither
+  breaks nor extends it), and 6–0 with an off day is a Sweep. Game 7 and Reverse Sweep
+  need all seven games, so a week with an off day can't earn them.
+
 ### Injured List (single task)
 
 - **When it starts:** today, unless the task is in today's game and that game (or its
