@@ -6,12 +6,13 @@
 // Head Start weeks (series 0) have no off day; nothing makes up or resumes on one
 // (rules rainoutOptions / suspensionOptions).
 
-import { localDateOf } from '@7gs/rules';
+import { localDateOf, weekday } from '@7gs/rules';
 import { and, eq, gt, gte } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { games, lineupEntries, series, users, type GameRow, type SeriesRow, type UserRow } from '../db/schema';
 import { dropHoldsForGame } from './ilHolds';
 import { isDayOver } from './lineups';
+import { starterFor } from './starters';
 import { conflict } from '../errors';
 
 /** The off day a new series takes from the player's setting. */
@@ -86,17 +87,32 @@ export async function applyOffDay(tx: Db, user: UserRow, row: SeriesRow, now: Da
   }
 }
 
+/** The name a played off day goes by. */
+export function playedOffDayName(starterName: string): string {
+  return `${starterName} (Off Day)`;
+}
+
 /**
  * The player wants to play on their off day after all: the game becomes an ordinary open
- * game with an empty lineup (runs to win comes from what they add: every add is a must-hit).
+ * game, named for that weekday's default lineup, with an empty lineup (runs to win comes from what they add: every add is a must-hit).
  * Only until the day ends. The caller adds the task.
  */
 export async function playOffDay(tx: Db, user: UserRow, game: GameRow, now: Date): Promise<GameRow> {
   if (game.resultDetail !== 'off') return game;
   if (isDayOver(game, user, now)) throw conflict('GAME_FINAL', 'The game day is over.', 'DAY_OVER');
+  // Named for that weekday's default lineup, marked as the off day: "Midweek Grind (Off Day)".
+  const starter = await starterFor(tx, user, weekday(game.scheduledDate), now);
   const [row] = await tx
     .update(games)
-    .set({ status: 'scheduled', result: null, resultDetail: null, finalizedAt: null, threshold: 1, lineupBuiltAt: game.lineupBuiltAt ?? now })
+    .set({
+      status: 'scheduled',
+      result: null,
+      resultDetail: null,
+      finalizedAt: null,
+      threshold: 1,
+      starterName: playedOffDayName(starter.name),
+      lineupBuiltAt: game.lineupBuiltAt ?? now,
+    })
     .where(and(eq(games.id, game.id), eq(games.resultDetail, 'off')))
     .returning();
   return row ?? game;

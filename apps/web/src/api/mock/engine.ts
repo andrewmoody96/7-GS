@@ -386,7 +386,12 @@ function playOffDay(world: UserWorld, game: GameRow, now: Date): void {
   game.result = null;
   game.resultDetail = null;
   game.finalizedAt = null;
-  if (game.snapshot) game.snapshot.threshold = 1;
+  // Named for that weekday's default lineup, marked as the off day.
+  const starter = world.starters.find((st) => st.weekday === weekday(game.scheduledDate));
+  if (game.snapshot) {
+    game.snapshot.threshold = 1;
+    game.snapshot.starterName = `${starter?.name ?? 'Game'} (Off Day)`;
+  }
 }
 
 /** A played off day emptied while the week is still being planned is the off day again. */

@@ -116,7 +116,7 @@ describe('off day (2.0)', () => {
 
     // Asking for a regular task still adds a must-hit there. Runs to win: its 2 runs.
     const first = await t.ok('addPinchHitter', { token, params: { gameId: off.id }, body: { taskId: ids.Gym!, required: false } });
-    expect(first).toMatchObject({ status: 'scheduled', resultDetail: null, threshold: 2 });
+    expect(first).toMatchObject({ status: 'scheduled', resultDetail: null, threshold: 2, starterName: 'Day 3 (Off Day)' });
     expect(first.entries.map((e) => [e.taskName, e.required, e.role])).toEqual([['Gym', true, 'lineup']]);
     const second = await t.ok('addPinchHitter', { token, params: { gameId: off.id }, body: { taskId: ids.Read!, required: true } });
     expect(second.threshold).toBe(3);
@@ -138,7 +138,7 @@ describe('off day (2.0)', () => {
     const played = await t.ok('addPinchHitter', { token, params: { gameId: wed.id }, body: { taskId: ids.Read!, required: true } });
     expect(played).toMatchObject({ status: 'scheduled', threshold: 1, editPolicy: 'free' });
     const back = await t.ok('patchLineup', { token, params: { gameId: wed.id }, body: { entries: [] } });
-    expect(back).toMatchObject({ status: 'final', resultDetail: 'off', entries: [] });
+    expect(back).toMatchObject({ status: 'final', resultDetail: 'off', entries: [], starterName: 'Off day' });
 
     // A day that's over can't be played after all.
     await t.ok('addPinchHitter', { token, params: { gameId: wed.id }, body: { taskId: ids.Gym!, required: true } });

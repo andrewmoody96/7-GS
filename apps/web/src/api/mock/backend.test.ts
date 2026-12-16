@@ -891,6 +891,8 @@ describe('mock backend off day', () => {
 
     const played = await api.call('addPinchHitter', { params: { gameId: wed.id }, body: { taskId: task.taskId, required: false } });
     expect(played).toMatchObject({ status: 'scheduled', resultDetail: null, threshold: task.points, editPolicy: 'free' });
+    expect(played.starterName).toMatch(/ \(Off Day\)$/);
+    expect(played.starterName).not.toBe('Off day (Off Day)');
     expect(played.entries.map((e) => [e.taskId, e.required, e.role])).toEqual([[task.taskId, true, 'lineup']]);
 
     const rested = await api.call('patchLineup', { params: { gameId: wed.id }, body: { entries: [] } });
