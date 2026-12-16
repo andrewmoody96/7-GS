@@ -506,9 +506,11 @@ function CareerCard({ career: c }: { career: CareerDto }) {
 /** A season's titles and playoff run, as its history line shows them. */
 export function seasonHonors(s: SeasonDto): string[] {
   const p = s.playoffs;
+  // "Playoffs (#1 seed)" already says Top Seed (the best record in the conference is the #1 seed).
+  const seedShown = !!p?.qualified && !p.conferenceChampion && !p.leagueChampion;
   return [
     s.titles?.division ? 'Division title' : null,
-    s.titles?.conference ? 'Top Seed' : null,
+    s.titles?.conference && !(seedShown && p?.seed === 1) ? 'Top Seed' : null,
     s.titles?.league ? 'Best Record' : null,
     p?.leagueChampion ? 'League Champions' : p?.conferenceChampion ? 'Conference Champions' : p?.qualified ? `Playoffs (#${p.seed} seed)` : null,
   ].filter((x): x is string => x !== null);
