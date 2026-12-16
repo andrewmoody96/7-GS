@@ -6,13 +6,11 @@ import { localDateOf, weekday, weekDates, type LocalDate } from '@7gs/rules';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useNow, useTimeZone } from '../app/hooks';
-import { useAddToBench, usePatchLineup, useTasksQuery, useWeekQuery, useWeeksQuery } from '../app/queries';
-import { useNotify } from '../app/toast';
+import { usePatchLineup, useTasksQuery, useWeekQuery, useWeeksQuery } from '../app/queries';
 import { EntryPills } from '../components/EntryPills';
 import { IconCheck, IconEdit, IconLock, IconPlus, IconStar } from '../components/icons';
 import { LineupEditor, type EditorState } from '../components/LineupEditor';
 import { PinchHitSheet } from '../components/PinchHitSheet';
-import { Sheet } from '../components/Sheet';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { formatDayTime, formatMonthDay, formatRange, formatTimeOfDay, gameScore, weekdayShort } from '../lib/format';
 import { benchOf, isNoDecision, lineupOf, pinchHitRaise } from '../lib/game';
@@ -348,8 +346,16 @@ function DayGame({ game, roster }: { game: GameDto; roster: TaskDto[] }) {
       )}
       {policy === 'additions_only' ? (
         <>
-          <PinchHitSheet game={game} open={pinch !== null} initialTaskId={pinch?.taskId ?? null} onClose={() => setPinch(null)} />
-          <AddToBenchSheet game={game} roster={roster} open={benchOpen} onClose={() => setBenchOpen(false)} />
+          <PinchHitSheet
+            game={game}
+            open={pinch !== null || benchOpen}
+            initialTaskId={pinch?.taskId ?? null}
+            initialRole={benchOpen ? 'bench' : 'lineup'}
+            onClose={() => {
+              setPinch(null);
+              setBenchOpen(false);
+            }}
+          />
         </>
       ) : null}
     </article>
@@ -371,67 +377,4 @@ function GameStatusLine({ game }: { game: GameDto }) {
   }
   if (game.status === 'live') return <p className="dayg__status dayg__status--live">{vocab.gameStatus.live}</p>;
   return null;
-}
-
-function AddToBenchSheet({ game, roster, open, onClose }: { game: GameDto; roster: TaskDto[]; open: boolean; onClose: () => void }) {
-  const add = useAddToBench();
-  const notify = useNotify();
-  const [taskId, setTaskId] = useState<string | null>(null);
-  const inGame = new Set(game.entries.map((e) => e.taskId));
-  const addable = roster.filter((t) => t.status === 'active' && !inGame.has(t.id));
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      kicker={`${vocab.gameLabel(game.gameNumber)} · ${weekdayShort(game.playedDate)} · ${game.starterName}`}
-      title={vocab.week.addToBench}
-      footer={
-        <div className="actions">
-          <button type="button" className="btn btn--quiet" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={!taskId || add.isPending}
-            onClick={() => {
-              const task = addable.find((t) => t.id === taskId);
-              if (!task) return;
-              add.mutate(
-                { gameId: game.id, taskId: task.id },
-                {
-                  onSuccess: () => {
-                    notify(`${task.name} is on the ${vocab.term.bench.toLowerCase()}.`, 'success');
-                    setTaskId(null);
-                    onClose();
-                  },
-                },
-              );
-            }}
-          >
-            Add
-          </button>
-        </div>
-      }
-    >
-      <p className="lede">Bench work is optional. It only counts once subbed in for a task that isn’t a {vocab.term.required.toLowerCase()}, so {vocab.terms.threshold.toLowerCase()} doesn’t change.</p>
-      {addable.length === 0 ? (
-        <p className="empty-line">Every active task is already in this game.</p>
-      ) : (
-        <fieldset className="radios">
-          <legend className="sr-only">Task</legend>
-          {addable.map((t) => (
-            <label key={t.id} className="radio">
-              <input type="radio" name={`bench-${game.id}`} checked={taskId === t.id} onChange={() => setTaskId(t.id)} />
-              <span className="radio__label">
-                {t.name}
-                <span className="pill pill--runs">{vocab.runs(t.points)}</span>
-                {t.kind === 'one_off' ? <span className="pill pill--oneoff">{vocab.taskKind.one_off}</span> : null}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-    </Sheet>
-  );
 }

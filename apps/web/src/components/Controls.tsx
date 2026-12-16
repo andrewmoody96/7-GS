@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { IconMinus, IconPlus } from './icons';
+import { vocab } from '../vocab';
 
 interface StepperProps {
   label: string;
@@ -86,5 +87,42 @@ export function Switch({ label, checked, onChange, disabled, hideLabel, classNam
       </span>
       <span className={hideLabel ? 'sr-only' : 'switch__label'}>{label}</span>
     </button>
+  );
+}
+
+/** What the bench means, for the Lineup | Bench choice. */
+export function benchHint(): string {
+  return `A ${vocab.term.bench.toLowerCase()} task only scores if you sub it in for a task that isn’t a ${vocab.term.required.toLowerCase()} or done yet.`;
+}
+
+/** Where an added task goes: into the lineup, or onto the bench (it scores only if subbed in). */
+export function LineupOrBench({
+  value,
+  onChange,
+  name,
+  hint,
+}: {
+  value: 'lineup' | 'bench';
+  onChange: (value: 'lineup' | 'bench') => void;
+  name: string;
+  hint?: string;
+}) {
+  const options = [
+    { value: 'lineup', label: vocab.terms.lineup },
+    { value: 'bench', label: vocab.term.bench },
+  ] as const;
+  return (
+    <fieldset className="field">
+      <legend className="field__label">Add to</legend>
+      <div className="segmented" role="radiogroup">
+        {options.map((o) => (
+          <label key={o.value} className={`segmented__item${value === o.value ? ' is-selected' : ''}`}>
+            <input type="radio" className="sr-only" name={name} checked={value === o.value} onChange={() => onChange(o.value)} />
+            {o.label}
+          </label>
+        ))}
+      </div>
+      {hint ? <p className="field__hint">{hint}</p> : null}
+    </fieldset>
   );
 }
