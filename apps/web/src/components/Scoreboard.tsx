@@ -1,5 +1,6 @@
 import type { GameDto, OpponentDto } from '@7gs/contracts';
 import type { GameEvaluation } from '@7gs/rules';
+import type { ReactNode } from 'react';
 import { formatDate, themedLine, weekdayShort } from '../lib/format';
 import { vocab } from '../vocab';
 import { OpponentBadge, TeamBadge } from './Badges';
@@ -17,6 +18,8 @@ interface ScoreboardProps {
   note?: string;
   /** 2.0 playoff seeds, shown beside both teams. */
   seeds?: { you: number; opponent: number } | null;
+  /** The bottom row's right side: what it takes to win. */
+  projection?: ReactNode;
 }
 
 function Seed({ seed }: { seed: number | undefined }) {
@@ -32,7 +35,7 @@ function Seed({ seed }: { seed: number | undefined }) {
  * Ballpark scoreboard. The opponent sits one run below your runs to win and keeps pace
  * while a must-hit is open; your score only goes up; finals never tie.
  */
-export function Scoreboard({ game, opponent, teamName, status, ev, note, seeds }: ScoreboardProps) {
+export function Scoreboard({ game, opponent, teamName, status, ev, note, seeds, projection }: ScoreboardProps) {
   const final = game.status === 'final';
   const line = themedLine({
     id: game.id,
@@ -133,6 +136,7 @@ export function Scoreboard({ game, opponent, teamName, status, ev, note, seeds }
           </p>
         )}
         {note ? <p className="board__note">{note}</p> : null}
+        {projection}
       </footer>
     </section>
   );

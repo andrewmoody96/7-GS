@@ -828,3 +828,119 @@
   text-transform: uppercase;
   line-height: 1;
 }
+
+/* The bottom row: must-hit lights on the left; a makeup note and the projection stacked
+   on the right, right-aligned, wrapping within their own column. */
+.board__foot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  text-align: right;
+}
+
+.board__foot > .board__lights {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.board__foot > .board__note,
+.board__foot > .board__proj {
+  grid-column: 2;
+}
+
+.board__proj {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  text-wrap: balance;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-align: right;
+  text-transform: none;
+  color: var(--panel-text);
+}
+
+.board__proj--win {
+  color: var(--gold-300);
+}
+
+/* Phones and small tablets: a compact board, so the lineup shows without scrolling.
+   One-line header; 48px rows with the badge, seed, name and tile centred on each other. */
+@media (max-width: 1023px) {
+  .board {
+    padding: 10px 12px;
+  }
+
+  .board__head {
+    padding-bottom: 8px;
+  }
+
+  .board__title {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .board__title > span {
+    flex: none;
+  }
+
+  .board__title > .board__starter {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .board__starter::before {
+    content: '·';
+    margin: 0 4px 0 0;
+  }
+
+  .board__grid {
+    margin: 4px 0 0;
+    border-spacing: 0 6px;
+  }
+
+  .board__row th {
+    min-height: 48px;
+    gap: 10px;
+  }
+
+  .board__row .badge {
+    width: 32px;
+    height: 32px;
+  }
+
+  .board__team {
+    font-size: 1.15rem;
+  }
+
+  .board__seed {
+    min-width: 20px;
+    height: 20px;
+    font-size: 0.78rem;
+  }
+
+  .board .tile--l {
+    min-width: 44px;
+    height: 48px;
+    padding: 0 6px;
+    border-radius: 6px;
+  }
+
+  .board .tile--l .tile__face {
+    font-size: 2rem;
+  }
+
+  .board__result {
+    width: 40px;
+    height: 48px;
+    border-radius: 6px;
+    font-size: 1.6rem;
+  }
+
+  .board__foot {
+    padding-top: 8px;
+  }
+}

@@ -48,7 +48,7 @@ import {
   statusOfSeries,
 } from '../lib/game';
 import { buzz } from '../lib/motion';
-import { isPostseason, isUndecided, seedsLine, seedTag, weekName } from '../lib/playoffs';
+import { isPostseason, isUndecided, seedsLine, weekName } from '../lib/playoffs';
 import { vocab } from '../vocab';
 import { IlHolds } from '../components/IlHolds';
 
@@ -178,8 +178,8 @@ function LastNight({ series, date, timeZone }: { series: SeriesDto | null; date:
         <LastNightGame
           key={g.id}
           game={g}
+          named={finals.length > 1}
           opponent={series?.opponent.name ?? vocab.term.opponent}
-          seeds={series?.kind === 'playoff' ? `${seedTag(series.yourSeed)} vs ${seedTag(series.opponentSeed)}` : null}
           timeZone={timeZone}
         />
       ))}
@@ -189,14 +189,14 @@ function LastNight({ series, date, timeZone }: { series: SeriesDto | null; date:
 
 function LastNightGame({
   game,
+  named,
   opponent,
-  seeds,
   timeZone,
 }: {
   game: GameSummaryDto;
+  /** A doubleheader: say which game. */
+  named: boolean;
   opponent: string;
-  /** 2.0 playoffs: "(1) vs (4)". */
-  seeds: string | null;
   timeZone: string;
 }) {
   const win = game.result === 'W';
@@ -223,36 +223,41 @@ function LastNightGame({
   const eligible = quote.data?.eligible === true;
   const canSuspend = suspension.data?.ok === true;
   const score = nd ? null : gameScore(game);
+  // The stamp already says W or L; the kicker adds only what it can't (a Rally W, no decision).
+  const detail = nd ? vocab.terms.noDecision : rally ? vocab.resultDetail.rally : null;
+  const kicker = ['Last night', named ? vocab.gameLabel(game.gameNumber) : null, detail].filter((x): x is string => !!x);
   const until = (deadline: string | null | undefined) =>
     deadline ? <span className="recap__until">until {formatDeadline(deadline, timeZone)}</span> : null;
   return (
     <div className={`recap recap--${win ? 'win' : nd ? 'nd' : 'loss'}`}>
-      <p className="recap__kicker">
-        Last night · {vocab.gameLabel(game.gameNumber)} · {vocab.term.final}
-      </p>
+      {/* One line: result stamp, who and how, the score, Replay. */}
       <div className="recap__main">
         <div className="recap__stamp" aria-hidden="true">
           <span className="recap__result">{nd ? vocab.terms.noDecisionShort : game.result}</span>
         </div>
         <div className="recap__body">
-          <p className="recap__vs">{seeds ?? 'vs'}</p>
+          <p className="recap__kicker">{kicker.join(' · ')}</p>
           <p className="recap__line">
             <span className="sr-only">
-              {win ? 'Win' : nd ? vocab.terms.noDecision : 'Loss'}, {score ?? ''} against{' '}
+              {vocab.term.final}: {win ? 'Win' : nd ? vocab.terms.noDecision : 'Loss'}, {score ?? ''} against{' '}
             </span>
-            <FitLine max={18} min={14}>
+            <FitLine max={17} min={13}>
               {opponent}
             </FitLine>
           </p>
-          <p className="recap__detail">{nd ? vocab.terms.noDecision : game.resultDetail ? vocab.resultDetail[game.resultDetail] : ''}</p>
         </div>
         {score ? (
           <p className="recap__score" aria-hidden="true">
             {score}
           </p>
         ) : null}
+        {win ? (
+          <button type="button" className="btn btn--quiet btn--small recap__replay" onClick={() => setCelebrate(true)}>
+            Replay
+          </button>
+        ) : null}
       </div>
-      {eligible || canSuspend || win ? (
+      {eligible || canSuspend ? (
         <div className="recap__actions">
           {eligible ? (
             <button type="button" className="btn btn--gold recap__cta" onClick={() => setRallyOpen(true)}>
@@ -268,11 +273,6 @@ function LastNightGame({
                 <IconPause width={16} height={16} /> {vocab.suspension.action}
               </span>
               {until(suspension.data?.deadline)}
-            </button>
-          ) : null}
-          {win ? (
-            <button type="button" className="btn btn--quiet btn--small recap__cta recap__cta--replay" onClick={() => setCelebrate(true)}>
-              Replay
             </button>
           ) : null}
         </div>
@@ -374,8 +374,9 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
           ev={ev}
           note={note}
           seeds={series?.kind === 'playoff' && series.yourSeed !== null && series.opponentSeed !== null ? { you: series.yourSeed, opponent: series.opponentSeed } : null}
+          projection={<ProjectionLine ev={ev} game={game} />}
         />
-        <Projection ev={ev} game={game} />
+        {isNoDecision(game) ? <p className="projection projection--nd">{vocab.suspension.noDecisionBlurb}</p> : null}
       </div>
       <article
         className="game split__a"
@@ -387,7 +388,9 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
           <section className="callout callout--pregame" aria-label={vocab.lock.pregame}>
             <p className="callout__title">
               <span className="tag tag--pregame">{vocab.lock.pregame}</span>
-              {game.lockTime ? vocab.lock.firstPitchAt(formatTimeOfDay(game.lockTime)) : vocab.lock.firstPitchOnCheckoff}
+              <span className="callout__text">
+                {(game.lockTime ? vocab.lock.firstPitchAt(formatTimeOfDay(game.lockTime)) : vocab.lock.firstPitchOnCheckoff).replace(/-/g, '\u2011')}
+              </span>
               <HelpButton title={vocab.lock.pregame}>
                 <p>{vocab.lock.firstCheckoffLocks}</p>
                 {game.lockTime ? <p>It also locks by itself at {formatTimeOfDay(game.lockTime)}.</p> : null}
@@ -418,26 +421,31 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
           </section>
         ) : null}
 
-        {!final && locked ? (
-          <p className="lockbar">
-            <IconLock width={18} height={18} />
-            <span>
-              {vocab.lock.locked} · {vocab.term.lockedAt}{' '}
-              {game.lockedAt ? formatTime(game.lockedAt, timeZone) : game.lockTime ? formatTimeOfDay(game.lockTime) : ''}
-            </span>
-          </p>
-        ) : null}
-
-        {!final && !editing ? (
-          <div className="gameactions">
-            {additionsOnly ? (
-              <button type="button" className="btn" onClick={() => setPinchOpen(true)}>
-                <IconPlus width={18} height={18} /> {vocab.pinchHit.action}
-              </button>
+        {/* The lock line and the day's actions share one row, to keep the lineup in view. */}
+        {!final && (locked || !editing) ? (
+          <div className="gamebar">
+            {locked ? (
+              <p className="lockbar">
+                <IconLock width={16} height={16} aria-hidden="true" />
+                <span className="lockbar__text">
+                  <span className="sr-only">{vocab.lock.locked} · </span>
+                  {vocab.term.lockedAt}{' '}
+                  {game.lockedAt ? formatTime(game.lockedAt, timeZone) : game.lockTime ? formatTimeOfDay(game.lockTime) : ''}
+                </span>
+              </p>
             ) : null}
-            <button type="button" className="btn btn--quiet" onClick={() => setSuspendOpen(true)}>
-              <IconPause width={18} height={18} /> {vocab.suspension.action}
-            </button>
+            {!editing ? (
+              <>
+                {additionsOnly ? (
+                  <button type="button" className="btn btn--small" onClick={() => setPinchOpen(true)} aria-label={vocab.pinchHit.action}>
+                    <IconPlus width={16} height={16} aria-hidden="true" /> Add
+                  </button>
+                ) : null}
+                <button type="button" className="btn btn--quiet btn--small" onClick={() => setSuspendOpen(true)} aria-label={vocab.suspension.action}>
+                  <IconPause width={16} height={16} aria-hidden="true" /> Suspend
+                </button>
+              </>
+            ) : null}
           </div>
         ) : null}
 
@@ -514,23 +522,17 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
   );
 }
 
-function Projection({ ev, game }: { ev: GameEvaluation; game: GameDto }) {
-  if (isNoDecision(game)) {
-    return <p className="projection projection--nd">{vocab.suspension.noDecisionBlurb}</p>;
-  }
+/** The scoreboard's bottom row: what it takes to win, or how it was won. */
+function ProjectionLine({ ev, game }: { ev: GameEvaluation; game: GameDto }) {
+  if (isNoDecision(game)) return null;
   if (game.status === 'final') {
-    const detail = game.resultDetail ? vocab.resultDetail[game.resultDetail] : '';
-    return (
-      <p className={`projection projection--${game.result === 'W' ? 'win' : 'loss'}`}>
-        {vocab.term.final}: {game.result} {gameScore(game)}
-        {detail ? ` · ${detail}` : ''}
-      </p>
-    );
+    return game.resultDetail ? <p className="board__proj">{vocab.resultDetail[game.resultDetail]}</p> : null;
   }
   return (
-    <p className={`projection projection--${ev.result === 'W' ? 'win' : 'need'}`} aria-live="polite">
-      <span className="projection__label">{ev.result === 'W' ? vocab.jumbotron.inHand : 'Projected'}</span>
-      <span className="projection__text">{projectionText(ev, vocab)}</span>
+    <p className={`board__proj board__proj--${ev.result === 'W' ? 'win' : 'need'}`} aria-live="polite">
+      <span className="sr-only">Projected: </span>
+      {/* A non-breaking hyphen: "must-hits" never splits across the two lines. */}
+      {(ev.result === 'W' ? `${vocab.jumbotron.inHand} · ${vocab.jumbotron.finalAtMidnight}` : projectionText(ev, vocab)).replace(/-/g, '\u2011')}
     </p>
   );
 }
