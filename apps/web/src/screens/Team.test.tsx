@@ -128,18 +128,15 @@ describe('What’s changed', () => {
   it('shows three tiles: this version, the one before, and everything since the last major release', () => {
     renderAt('/team/settings/changes', 'baseball');
     const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(titles).toEqual(['v1.4.6-beta', 'v1.3.7-beta', 'Since the last major release']);
+    expect(titles).toEqual(['v2.0.0-beta', 'v1.4.6-beta', 'Since the last major release']);
     expect(screen.getByText('Current version')).toBeInTheDocument();
     expect(screen.getByText('Previous version')).toBeInTheDocument();
-    expect(screen.getByText('Since v0.11.2026_beta')).toBeInTheDocument();
-    // The current tile is the 2.0 heads-up; the previous one lists its fixes, newest first.
+    expect(screen.getByText('Since v1.1.0-beta')).toBeInTheDocument();
+    // The current tile is 2.0; the previous one is the 2.0 heads-up with its fixes, newest first.
+    expect(screen.getByText('Playoffs')).toBeInTheDocument();
     expect(screen.getByText('Playoffs arrive Sunday, December 20 (v2.0)')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.7-beta fixes')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.5-beta fixes')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.4-beta fixes')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.3-beta fixes')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.2-beta fixes')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.1-beta fixes')).toBeInTheDocument();
+    expect(screen.getByText('v1.4.6-beta fixes')).toBeInTheDocument();
+    expect(screen.getByText('v1.4.1-beta fixes')).toBeInTheDocument();
   });
 });
 

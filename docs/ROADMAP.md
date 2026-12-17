@@ -16,7 +16,7 @@ keeping. Move things as plans change; [RELEASES.md](RELEASES.md) has how release
   earned. A reason to come back each week.
 - **Badge polish.** A badge's date earned, and a short celebration when a big one lands.
 
-## 2.0: Playoffs (target: Sunday, December 20, 2026)
+## 2.0: Playoffs (deploying Saturday night, December 19, 2026)
 
 The next major release, live for everyone the same day: seasons in week 6 or earlier
 convert, later ones switch at their next season. A 9-series regular season, three
@@ -29,7 +29,9 @@ Also in 2.0: a bracket screen (Team → Playoffs), round names in each sport's w
 Playoff Trips counter beside the five titles, a steadier simulated league (a .600 season
 makes the playoffs about 85% of the time), fresh opponents first in the schedule, and
 the deadline (until 11:59 AM) on Suspend game for last night’s loss, as Rally Cap has.
-Released as v2.0.0-beta. Plan and decisions: [GAME_DESIGN §8a](GAME_DESIGN.md#8a-playoffs-planned-for-20).
+Plus a weekly off day (a no-decision that can still be played), lineup-or-bench in every
+Add sheet, tips behind (?) buttons and a compact Today.
+Released as v2.0.0-beta. Plan and decisions: [GAME_DESIGN §8a](GAME_DESIGN.md#8a-playoffs-20).
 
 ## Out of beta (after the first season wraps, about February 2027)
 
@@ -48,7 +50,7 @@ the wrap falls short.
 - **Playoff picture screen.**
 - **Scoreboard Watching and Back-to-Back badges.**
 - **Secret badges:** Rematch, Seesaw, Buzzer Beater, Leap Day, Perfectly Average. Full plan:
-[GAME_DESIGN §8a](GAME_DESIGN.md#8a-playoffs-planned-for-20).
+[GAME_DESIGN §8a](GAME_DESIGN.md#8a-playoffs-20).
 - **Task reminders at a set time.** Give a task a time ("Workout, 6:30 a.m.") and get a
   notification then, but only on days it's in the lineup and only while it isn't checked
   off, so rest days and finished tasks stay quiet. Built on the existing reminders (Web Push

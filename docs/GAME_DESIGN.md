@@ -18,7 +18,7 @@ they did accomplish in a day, even when it wasn't everything they'd hoped for.
 Weekly planning, plus the rule that you can add to your plate but not take things off
 once the week starts, helps users prioritize the must-do's and keep goals in check. Win
 4 of 7 to win the series, and rack up wins toward the season goal by doing what you said
-you'd do. (Playoffs at the end of a season are planned, not built: see §11.)
+you'd do. Since 2.0, each season ends in playoffs (§8a).
 
 ## 2. Decisions so far
 
@@ -562,9 +562,10 @@ One standing rest day a week, picked in Settings (None, or Monday–Sunday).
   standings.
 - **2.0 adds playoffs** and renames the best-record titles (§8a).
 
-## 8a. Playoffs (planned for 2.0)
+## 8a. Playoffs (2.0)
 
-Not built yet. Until 2.0 ships, §5 and §8 are the rules.
+Built in v2.0.0-beta. For seasons that finish under 1.x (§ Rolling out 2.0), §5 and §8 are
+the rules.
 
 **Never in the game:** social features (friends, shared leagues, comparing with real
 people). They invite unfairness and cheating; your league stays yours.
@@ -698,7 +699,7 @@ leaves no games, so it can't be earned that season.
 
 2.0 adds 12 postseason badges across every tier, Finishing Strong among them. The
 existing badges don't change. 2.1 adds two more postseason badges and the first 5 secret
-badges. List and rules: [ACHIEVEMENTS.md](ACHIEVEMENTS.md#planned-for-20).
+badges. List and rules: [ACHIEVEMENTS.md](ACHIEVEMENTS.md#20-postseason).
 
 ### Rolling out 2.0
 
@@ -706,13 +707,15 @@ badges. List and rules: [ACHIEVEMENTS.md](ACHIEVEMENTS.md#planned-for-20).
 Season 1: playoffs end January 31, 2027, Review Week February 1–7); leaving beta is its
 own release after that.
 
-**Target: deploy Sunday evening, December 20, 2026.** It goes live for everyone on the
+**Target: deploy Saturday night, December 19, 2026 (about 11 PM Central)**, before the
+Monday that starts the next series. It goes live for everyone on the
 same day, whenever their season started: no one waits on their sign-up date, and there's
 no shared calendar (every league keeps its own).
 
 - **A heads-up first:** a notice a week or two ahead saying when it lands and that playoffs
   start this season for anyone in week 6 or earlier.
-- **Seasons convert where they stand**, between series (Sunday evening deploy):
+- **Seasons convert where they stand**, between series (the week being played finishes as
+  it is):
   - **weeks 1–6:** the season becomes a 2.0 season. Series already played stay exactly as
     they were (names included); the remaining regular weeks up to 9 are drawn under the
     new schedule; playoffs follow.
@@ -846,7 +849,4 @@ sport (once there's a choice) and Auto / light / dark on first sign-in.
 
 ## 11. Open questions
 
-- **Playoffs.** The idea: rack up wins in the regular season and try to get through a
-  playoff at the end of each quarter. Not designed or built yet; seasons are 12 regular
-  series for now. Open: how you qualify, how many rounds, and what losing a round means.
-
+None right now. Plans for what's next are in [ROADMAP.md](ROADMAP.md).

@@ -83,10 +83,10 @@ A year or more of real dedication.
 | 🌟 **Untouchable** | Win 30 games in a row. |
 | 🏅 **Legend** | Check off 5,000 tasks. |
 
-## Planned for 2.0
+## 2.0: Postseason
 
-Comes with the playoffs ([GAME_DESIGN §8a](GAME_DESIGN.md#8a-playoffs-planned-for-20)). The
-badges above don't change: season badges still count all 12 weeks.
+Came with the playoffs in v2.0.0-beta ([GAME_DESIGN §8a](GAME_DESIGN.md#8a-playoffs-20)).
+The badges above don't change: season badges still count all 12 weeks.
 
 ### Postseason (12)
 

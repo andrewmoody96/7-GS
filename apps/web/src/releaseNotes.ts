@@ -9,7 +9,7 @@
 // - `id` only has to be new and stay the same.
 
 /** The version this build is. Bump with every release, fixes included. */
-export const APP_VERSION = '1.4.6-beta';
+export const APP_VERSION = '2.0.0-beta';
 
 /** How a version is shown in the app: "v1.1.0-beta". */
 export const versionLabel = (version: string) => `v${version}`;
@@ -37,6 +37,33 @@ export function latestVersionOf(note: ReleaseNote): string | null {
 }
 
 export const RELEASES: readonly ReleaseNote[] = [
+  {
+    id: '2.0.0',
+    version: '2.0.0-beta',
+    title: 'v2.0.0-beta',
+    sections: [
+      {
+        title: 'Playoffs',
+        items: [
+          'Seasons are 9 series, then 3 playoff weeks, then Review Week.',
+          'Division winners and a wild card from each conference make it. Win your conference, then the league.',
+          'Out of the race? You keep playing Exhibition series.',
+          'Your season switches over where it stands: in series 6 or earlier, the playoffs come this season. Further along, next season.',
+          'A bracket in Team → Playoffs, and your round and seeds on Today.',
+          '12 postseason badges.',
+        ],
+      },
+    ],
+    added: [
+      'An off day: pick one day a week with no game (Settings). It’s a no-decision, and you can still play it by adding a task.',
+      'Add a task to the lineup or the bench from any Add sheet.',
+    ],
+    improved: [
+      'Today fits your lineup on screen: a slimmer scoreboard and a one-line Last night.',
+      'Tips moved behind (?) buttons, so screens are less crowded.',
+      'Suspend game on last night’s loss shows its deadline.',
+    ],
+  },
   {
     id: '1.4.0',
     version: '1.4.0-beta',
@@ -188,14 +215,14 @@ export const LATEST_RELEASE = RELEASES[0]!.id;
 /** What's changed, third tile: the features and big fixes since the last major release. */
 export const SINCE_LAST_MAJOR = {
   title: 'Since the last major release',
-  since: 'v0.11.2026_beta',
+  since: 'v1.1.0-beta',
   items: [
+    'Playoffs, Exhibition series and postseason badges.',
+    'An off day each week, if you want one.',
     'Your own league, with conferences, divisions and standings.',
-    'Division, conference and league titles.',
-    'Badges.',
-    'A season win goal in setup.',
+    'Scorer’s review: check off last night’s tasks the next morning.',
+    'Start your next season when you’re ready.',
     'Tasks are worth up to 4.',
-    'Version numbers and What’s changed.',
   ],
 } as const;
 
