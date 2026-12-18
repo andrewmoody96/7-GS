@@ -788,12 +788,6 @@ if they choose). Each is skipped when there's nothing to say, and sent at most o
 - **Evening check-in** at a chosen time (default 8 p.m.), only while today's game isn't won:
   "2 more runs and 1 must-hit to win today."
 - **Last call** from 10:30 p.m., only while a must-hit is open, naming it.
-- **Task reminders (2.0)** at the time set on a task (one time, every day), only on days
-  it's in the lineup (not the bench) and not checked off yet: "Time for Morning workout".
-  Tasks set to the same time share one notification. Sent up to an hour late if the server
-  was asleep, never later. Not on off days, nor for tasks on the IL. Set on the task (Team →
-  Management → Tasks, or tap the task in Today's lineup); one switch in Settings turns them
-  all off.
 - **Rally Cap available** the morning after an appealable loss, while a Rally Cap is held.
 - **Plan next week** Friday when the card opens, and Sunday evening if it's still unopened.
 

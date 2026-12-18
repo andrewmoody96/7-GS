@@ -82,7 +82,7 @@ export async function listTasks(tx: Db, user: UserRow, now: Date): Promise<TaskD
 export async function createTask(
   tx: Db,
   user: UserRow,
-  body: { name: string; notes?: string | null; points: number; kind?: TaskKind; remindAt?: string | null },
+  body: { name: string; notes?: string | null; points: number; kind?: TaskKind },
   now: Date,
 ): Promise<TaskDto> {
   const [row] = await tx
@@ -94,7 +94,6 @@ export async function createTask(
       notes: body.notes ?? null,
       points: body.points,
       kind: body.kind ?? 'recurring',
-      remindAt: body.remindAt ?? null,
       createdAt: now,
       updatedAt: now,
     })
@@ -126,7 +125,6 @@ export async function updateTask(tx: Db, user: UserRow, taskId: string, patch: T
   if (patch.name !== undefined) set.name = patch.name;
   if (patch.notes !== undefined) set.notes = patch.notes;
   if (patch.points !== undefined) set.points = patch.points;
-  if (patch.remindAt !== undefined) set.remindAt = patch.remindAt;
   if (patch.kind !== undefined) {
     set.kind = patch.kind;
     // Only a one-off carries over.

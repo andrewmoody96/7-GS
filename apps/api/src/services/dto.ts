@@ -33,7 +33,6 @@ export function toTaskDto(task: TaskRow, locked: LockedAppearance | null = null)
     deletedAt: iso(task.deletedAt),
     lockedThrough: locked?.through ?? null,
     lockedPoints: locked && locked.points !== task.points ? locked.points : null,
-    remindAt: task.remindAt,
   };
 }
 

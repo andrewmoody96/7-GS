@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -54,23 +54,17 @@ describe('Team', () => {
     expect([...nav.querySelectorAll('strong')].map((el) => el.textContent)).toEqual(['Tasks', 'This Week', 'Default Lineups', 'Injuries']);
   });
 
-  it('edits a task’s reminder time from Management → Tasks', async () => {
+  it('edits a task’s runs from Management → Tasks', async () => {
     const user = userEvent.setup();
     const { api } = renderAt('/team/tasks', 'baseball');
-    const first = (await screen.findAllByRole('button', { name: /best/ }))[0]!;
-    await user.click(first);
-    const remind = await screen.findByRole('switch', { name: 'Remind me' });
-    expect(remind).toHaveAttribute('aria-checked', 'false');
-    await user.click(remind);
-    const at = screen.getByLabelText('At');
-    expect(at).toHaveValue('08:00');
-    fireEvent.change(at, { target: { value: '06:30' } });
+    const before = (await api.call('listTasks', {})).tasks.find((t) => t.status === 'active' && t.points < 4)!;
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${before.name}`) }));
+    await user.click(await screen.findByRole('button', { name: 'Increase Worth' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(async () => {
-      const { tasks } = await api.call('listTasks', {});
-      expect(tasks.filter((t) => t.remindAt === '06:30')).toHaveLength(1);
+      const after = (await api.call('listTasks', {})).tasks.find((t) => t.id === before.id)!;
+      expect(after.points).toBe(before.points + 1);
     });
-    expect(await screen.findByText('6:30 AM')).toBeInTheDocument();
   });
 
   it('leads back through Coaching from Default Lineups', () => {

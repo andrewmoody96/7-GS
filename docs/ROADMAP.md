@@ -29,9 +29,8 @@ Also in 2.0: a bracket screen (Team → Playoffs), round names in each sport's w
 Playoff Trips counter beside the five titles, a steadier simulated league (a .600 season
 makes the playoffs about 85% of the time), fresh opponents first in the schedule, and
 the deadline (until 11:59 AM) on Suspend game for last night’s loss, as Rally Cap has.
-Plus a weekly off day (a no-decision that can still be played), task reminders at a set
-time, a Tasks page under Management, lineup-or-bench in every Add sheet, tips behind (?)
-buttons and a compact Today.
+Plus a weekly off day (a no-decision that can still be played), a Tasks page under
+Management, lineup-or-bench in every Add sheet, tips behind (?) buttons and a compact Today.
 Released as v2.0.0-beta. Plan and decisions: [GAME_DESIGN §8a](GAME_DESIGN.md#8a-playoffs-20).
 
 ## Out of beta (after the first season wraps, about February 2027)
@@ -52,6 +51,15 @@ the wrap falls short.
 - **Scoreboard Watching and Back-to-Back badges.**
 - **Secret badges:** Rematch, Seesaw, Buzzer Beater, Leap Day, Perfectly Average. Full plan:
 [GAME_DESIGN §8a](GAME_DESIGN.md#8a-playoffs-20).
+- **Task reminders at a set time.** Give a task a time ("Workout, 6:30 a.m.") and get a
+  notification then, but only on days it's in the lineup and only while it isn't checked
+  off, so rest days and finished tasks stay quiet. Built on the existing reminders (Web Push
+  and email). Decided: one time per task (every day it's in the lineup); tasks at the same
+  time share one notification; sent up to an hour late, never later; a Task reminders
+  switch in Settings; the time is set in the task sheet. Built once for 2.0 and taken back
+  out (commit 08f68d9 on `2.0-postseason`, reverted): bring it back from there. **Needs a
+  dyno that stays awake (Basic, not Eco)**, since reminders aren't sent while an Eco dyno
+  sleeps, and a reminder check every minute rather than every 15.
 
 ## Later (ideas)
 

@@ -177,7 +177,6 @@ With `NODE_ENV=production` set, the server also does the following automatically
 | `ALLOWED_EMAILS` | unset (open) | Invite list: comma-separated addresses and/or `@domains`. |
 | `ADMIN_EMAILS` | unset (no admins) | Who sees **Team → Settings → Accounts** (every account's created, last sign-in and last seen times): comma-separated addresses. An admin also needs a password set in Settings, entered once per device every 12 hours. Anyone else gets "not found". Admins also get **Team → Settings → Query** (read-only SQL) and, once email is set up, a weekly email on Monday mornings (8:00 in their account's time zone) about sign-ups, refused or unused sign-ins and who's active. |
 | `FINALIZER_INTERVAL_MS` | `900000` | How often games are settled. |
-| `REMINDER_INTERVAL_MS` | `60000` | How often reminders are checked (task reminders name a time). |
 | `FORCE_HTTPS`, `COOKIE_SECURE`, `LIMIT_MAGIC_LINKS` | `true` in prod | Escape hatches; leave them alone on Heroku. |
 | `LOG_REQUESTS` | `true` | One log line per request. |
 
@@ -204,8 +203,7 @@ later with the same email, but they start from scratch.
 - **Eco dynos sleep** after 30 minutes without traffic. That's fine: when the dyno wakes,
   the finalizer catches up on every day that settled while it slept. Each run is
   idempotent and keyed by user and date. Results only appear once someone opens the
-  app; Basic dynos stay awake. Reminders don't go out while an Eco dyno sleeps, so use
-  Basic for them (task reminders especially).
+  app; Basic dynos stay awake.
 - **One web dyno.** The magic-link limiter keeps its counts in memory. If you scale
   past one dyno, each dyno keeps its own counts, so the limits loosen; nothing breaks.
 - **Health check:** `GET /healthz` returns `{"ok":true}` when the database answers.

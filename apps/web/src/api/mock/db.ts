@@ -62,8 +62,6 @@ export interface TaskRow {
   createdAt: string;
   /** Set when the user deletes it; absent in worlds saved before deletes were tracked. */
   deletedAt?: string | null;
-  /** Reminder time ('HH:MM'); absent in worlds saved before task reminders. */
-  remindAt?: string | null;
 }
 
 export interface StarterRow {

@@ -211,18 +211,6 @@ export interface Vocab {
     playLede: string;
     played: string;
   };
-  /** A task's own reminder time (the task sheet). */
-  taskReminder: {
-    label: string;
-    at: string;
-    hint: string;
-    defaultTime: string;
-    offInSettings: string;
-    noDevice: string;
-    /** Team → Settings → Reminders. */
-    settingsLabel: string;
-    settingsHint: string;
-  };
   tabs: { today: string; series: string; team: string; addTask: string };
   /** "1 run", "3 runs". */
   runs: (n: number) => string;
@@ -484,16 +472,6 @@ export const baseball: Vocab = {
     playAction: 'Play it anyway',
     playLede: 'It’s your off day. Add a task and you play it after all.',
     played: 'You’re playing your off day.',
-  },
-  taskReminder: {
-    label: 'Remind me',
-    at: 'At',
-    hint: 'On days it’s in the lineup and not checked off yet.',
-    defaultTime: '08:00',
-    offInSettings: 'Task reminders are off. Turn them on in Team → Settings → Reminders.',
-    noDevice: 'Turn on reminders for this device in Team → Settings → Reminders to get it.',
-    settingsLabel: 'Task reminders',
-    settingsHint: 'At the time set on each task, on days it’s in the lineup and not checked off yet.',
   },
   tabs: { today: 'Today', series: 'Series', team: 'Team', addTask: 'Add task' },
   runs: (n) => plural(n, 'run', 'runs'),

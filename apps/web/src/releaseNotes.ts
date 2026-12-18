@@ -56,8 +56,7 @@ export const RELEASES: readonly ReleaseNote[] = [
     ],
     added: [
       'An off day: pick one day a week with no game (Settings). It’s a no-decision, and you can still play it by adding a task.',
-      'Task reminders: give a task a time and get a reminder then, on days it’s in the lineup and not checked off yet.',
-      'Team → Management → Tasks: edit a task’s runs, notes and reminder in one place.',
+      'Team → Management → Tasks: edit a task’s runs and notes in one place.',
       'Add a task to the lineup or the bench from any Add sheet.',
     ],
     improved: [
@@ -221,7 +220,6 @@ export const SINCE_LAST_MAJOR = {
   items: [
     'Playoffs, Exhibition series and postseason badges.',
     'An off day each week, if you want one.',
-    'Reminders for each task at a time you choose.',
     'Your own league, with conferences, divisions and standings.',
     'Scorer’s review: check off last night’s tasks the next morning.',
     'Start your next season when you’re ready.',

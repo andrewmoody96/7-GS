@@ -893,7 +893,6 @@ export function toTaskDto(world: UserWorld, task: TaskRow, now: Date | null = nu
     deletedAt: task.deletedAt ?? null,
     lockedThrough: locked?.through ?? null,
     lockedPoints: locked && locked.points !== task.points ? locked.points : null,
-    remindAt: task.remindAt ?? null,
   };
 }
 
@@ -2130,7 +2129,7 @@ export function rollRally(
 export function createTask(
   world: UserWorld,
   env: Env,
-  body: { name: string; notes?: string | null; points: number; kind?: TaskKind; remindAt?: string | null },
+  body: { name: string; notes?: string | null; points: number; kind?: TaskKind },
   now: Date,
 ): TaskDto {
   const task: TaskRow = {
@@ -2145,7 +2144,6 @@ export function createTask(
     ilStartedOn: null,
     ilMinUntil: null,
     createdAt: iso(now),
-    remindAt: body.remindAt ?? null,
   };
   world.tasks.push(task);
   return toTaskDto(world, task, now);
@@ -2154,11 +2152,10 @@ export function createTask(
 export function updateTask(
   world: UserWorld,
   taskId: string,
-  body: { name?: string; notes?: string | null; points?: number; kind?: TaskKind; remindAt?: string | null },
+  body: { name?: string; notes?: string | null; points?: number; kind?: TaskKind },
   now: Date,
 ): TaskDto {
   const task = findTask(world, taskId);
-  if (body.remindAt !== undefined) task.remindAt = body.remindAt;
   if (body.name !== undefined) task.name = body.name;
   if (body.notes !== undefined) task.notes = body.notes;
   if (body.points !== undefined) task.points = body.points;

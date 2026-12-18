@@ -154,7 +154,7 @@ export function ManagementScreen() {
   return (
     <SubPage title={vocab.flavor.management}>
       <nav className="todo teamnav" aria-label={vocab.flavor.management}>
-        <TeamLink to="/team/tasks" title={TEAM_SECTIONS.tasks} sub="Edit a task’s runs, notes and reminder time." />
+        <TeamLink to="/team/tasks" title={TEAM_SECTIONS.tasks} sub="Edit a task’s runs and notes, or add one." />
         <TeamLink to="/team/lineups" title={TEAM_SECTIONS.lineups} sub="This week’s days, one by one. Changes here don’t repeat." />
         <TeamLink to="/team/rotation" title={TEAM_SECTIONS.rotation} sub="What each weekday starts with, every new week." />
         <TeamLink
@@ -413,7 +413,7 @@ export function RotationScreen() {
   );
 }
 
-/** Team → Management → Tasks: every task, to edit its runs, notes, reminder or kind. */
+/** Team → Management → Tasks: every task, to edit its runs, notes or kind. */
 export function TasksScreen() {
   const tasks = useTasksQuery();
   const me = useMeQuery();
@@ -429,7 +429,7 @@ export function TasksScreen() {
   const current = selected ? (all.find((t) => t.id === selected.id) ?? selected) : null;
   return (
     <SubPage title={TEAM_SECTIONS.tasks} inManagement>
-      <p className="muted taskspage__lede">Tap a task to change what it’s worth, its notes or its reminder.</p>
+      <p className="muted taskspage__lede">Tap a task to change what it’s worth or its notes.</p>
       <button type="button" className="btn taskspage__add" onClick={tasksModal.open}>
         {vocab.tabs.addTask}
       </button>

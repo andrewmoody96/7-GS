@@ -12,7 +12,6 @@ export interface ServerConfig {
   /** Where magic links are sent from; null hands links back as `devToken` (development). */
   email: EmailConfig | null;
   finalizerIntervalMs: number;
-  reminderIntervalMs: number;
 }
 
 /** `apps/api/.data/pglite`: the zero-config dev database (git-ignored). */
@@ -130,6 +129,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     },
     email,
     finalizerIntervalMs: Number(env.FINALIZER_INTERVAL_MS ?? 15 * 60_000),
-    reminderIntervalMs: Number(env.REMINDER_INTERVAL_MS ?? 60_000),
   };
 }

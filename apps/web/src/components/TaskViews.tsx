@@ -5,12 +5,12 @@
 import type { AllowancesDto, TaskDto } from '@7gs/contracts';
 import { addDays, compareDates, IL_MIN_DAYS, LIMITS, type LocalDate, type TaskKind } from '@7gs/rules';
 import { useEffect, useId, useState } from 'react';
-import { useActivateFromInjuredList, usePlaceOnInjuredList, useRemindersQuery, useRestoreTask, useRetireTask, useUpdateTask } from '../app/queries';
-import { formatDate, formatTimeOfDay, weekdayLong, weekdayShort } from '../lib/format';
+import { useActivateFromInjuredList, usePlaceOnInjuredList, useRestoreTask, useRetireTask, useUpdateTask } from '../app/queries';
+import { formatDate, weekdayLong, weekdayShort } from '../lib/format';
 import { isLeaving, newPointsFrom } from '../lib/tasks';
 import { vocab } from '../vocab';
-import { Stepper, Switch } from './Controls';
-import { IconBandage, IconBell, IconChevronRight, IconFlame } from './icons';
+import { Stepper } from './Controls';
+import { IconBandage, IconChevronRight, IconFlame } from './icons';
 import { Sheet } from './Sheet';
 
 export function AllowanceChips({ allowances }: { allowances: AllowancesDto | undefined }) {
@@ -70,11 +70,6 @@ export function TaskGroup({ title, tasks, onSelect }: { title: string; tasks: Ta
                   {newPointsFrom(task) && !isLeaving(task) ? (
                     <span className="pill pill--carried">{vocab.runs(task.points)} from {weekdayShort(newPointsFrom(task)!)}</span>
                   ) : null}
-                  {task.remindAt && task.status !== 'retired' ? (
-                    <span className="pill pill--remind">
-                      <IconBell width={12} height={12} /> {formatTimeOfDay(task.remindAt)}
-                    </span>
-                  ) : null}
                   {task.status === 'injured' && task.ilMinUntil ? (
                     <span className="pill pill--il">{vocab.il.eligibleOn(formatDate(task.ilMinUntil))}</span>
                   ) : null}
@@ -90,43 +85,6 @@ export function TaskGroup({ title, tasks, onSelect }: { title: string; tasks: Ta
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-/** A task's own reminder: one time, on days it's in the lineup and not checked off yet. */
-function RemindMe({ value, onChange }: { value: string | null; onChange: (time: string | null) => void }) {
-  const settings = useRemindersQuery();
-  const timeId = useId();
-  const s = settings.data;
-  const warning = !s
-    ? null
-    : !s.tasks
-      ? vocab.taskReminder.offInSettings
-      : s.devices === 0 && !(s.email && s.emailAvailable)
-        ? vocab.taskReminder.noDevice
-        : null;
-  return (
-    <div className="field remindme">
-      <Switch label={vocab.taskReminder.label} checked={value !== null} onChange={(on) => onChange(on ? vocab.taskReminder.defaultTime : null)} />
-      {value !== null ? (
-        <div className="reminders__time">
-          <label htmlFor={timeId} className="field__label">
-            {vocab.taskReminder.at}
-          </label>
-          <input
-            id={timeId}
-            className="input input--time"
-            type="time"
-            value={value}
-            onChange={(e) => {
-              if (e.target.value) onChange(e.target.value);
-            }}
-          />
-        </div>
-      ) : null}
-      <p className="field__hint">{vocab.taskReminder.hint}</p>
-      {value !== null && warning ? <p className="field__hint remindme__warn">{warning}</p> : null}
     </div>
   );
 }
@@ -166,7 +124,6 @@ export function TaskSheet({ task, today, onClose }: { task: TaskDto; today: Loca
   const [points, setPoints] = useState(task.points);
   const [notes, setNotes] = useState(task.notes ?? '');
   const [kind, setKind] = useState<TaskKind>(task.kind);
-  const [remindAt, setRemindAt] = useState<string | null>(task.remindAt);
   const [confirmRetire, setConfirmRetire] = useState(false);
   const nameId = useId();
   const notesId = useId();
@@ -176,15 +133,10 @@ export function TaskSheet({ task, today, onClose }: { task: TaskDto; today: Loca
     setPoints(task.points);
     setNotes(task.notes ?? '');
     setKind(task.kind);
-    setRemindAt(task.remindAt);
-  }, [task.id, task.name, task.points, task.notes, task.kind, task.remindAt]);
+  }, [task.id, task.name, task.points, task.notes, task.kind]);
 
   const dirty =
-    name.trim() !== task.name ||
-    points !== task.points ||
-    (notes || null) !== task.notes ||
-    kind !== task.kind ||
-    remindAt !== task.remindAt;
+    name.trim() !== task.name || points !== task.points || (notes || null) !== task.notes || kind !== task.kind;
   const canActivate = task.ilMinUntil === null || today === null || compareDates(today, task.ilMinUntil) >= 0;
   const retired = task.status === 'retired';
 
@@ -205,7 +157,7 @@ export function TaskSheet({ task, today, onClose }: { task: TaskDto; today: Loca
             disabled={!dirty || !name.trim() || update.isPending}
             onClick={() =>
               update.mutate(
-                { taskId: task.id, body: { name: name.trim(), points, notes: notes.trim() ? notes : null, kind, remindAt } },
+                { taskId: task.id, body: { name: name.trim(), points, notes: notes.trim() ? notes : null, kind } },
                 { onSuccess: onClose },
               )
             }
@@ -241,7 +193,6 @@ export function TaskSheet({ task, today, onClose }: { task: TaskDto; today: Loca
             {vocab.runs(task.lockedPoints!)}.
           </p>
         ) : null}
-        {!retired ? <RemindMe value={remindAt} onChange={setRemindAt} /> : null}
         <div className="field">
           <label className="field__label" htmlFor={notesId}>
             Notes

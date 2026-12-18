@@ -18,7 +18,6 @@ const text = (t: Text) => (typeof t === 'function' ? t() : t);
 const KINDS: { key: Exclude<keyof ReminderPrefsDto, 'eveningAt' | 'email'>; label: Text; hint: Text }[] = [
   { key: 'evening', label: 'Evening check-in', hint: 'Only if today’s game isn’t won yet.' },
   { key: 'lastCall', label: 'Last call', hint: () => `Around 10:30 p.m., only if a ${vocab.term.required.toLowerCase()} is still open.` },
-  { key: 'tasks', label: () => vocab.taskReminder.settingsLabel, hint: () => vocab.taskReminder.settingsHint },
   { key: 'rally', label: () => `${vocab.term.comebackToken} available`, hint: 'The morning after a loss you can still appeal.' },
   { key: 'plan', label: 'Plan next week', hint: 'Friday when next week opens, and Sunday evening if you haven’t planned it. Once at the end of Review Week if the next season isn’t started.' },
 ];

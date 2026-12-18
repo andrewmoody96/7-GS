@@ -2093,19 +2093,6 @@ button.cell:hover {
   margin-bottom: 14px;
 }
 
-/* Task sheet: Remind me. */
-.remindme .field__hint {
-  margin: 2px 0 0;
-}
-
-.remindme .reminders__time {
-  margin-top: 8px;
-}
-
-.remindme__warn {
-  color: var(--gold-text);
-}
-
 /* ── Sign-in code ────────────────────────────────────────────────────────── */
 
 .codeentry {
