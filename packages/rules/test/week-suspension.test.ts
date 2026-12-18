@@ -6,6 +6,7 @@ import {
   lineupThreshold,
   pinchHitThreshold,
   plannableWeeks,
+  substitutionThreshold,
   seasonWindow,
   seriesStatus,
   suspensionOptions,
@@ -62,6 +63,13 @@ describe('weekly lineup card', () => {
   it('raises runs to win by exactly a pinch hitter’s runs', () => {
     expect(pinchHitThreshold(4, 2)).toBe(6);
     expect(pinchHitThreshold(4, 2, 10)).toBe(6);
+  });
+
+  it('moves runs to win by the difference when a sub comes in', () => {
+    expect(substitutionThreshold(9, 3, 1)).toBe(7); // a 1-run task in for a 3-run task
+    expect(substitutionThreshold(9, 3, 4)).toBe(10); // a bigger task raises it
+    expect(substitutionThreshold(5, 2, 2)).toBe(5);
+    expect(substitutionThreshold(2, 4, 1)).toBe(1); // never below 1
   });
 
   it('works out runs to win from the lineup: must-hits plus half the rest, rounded up', () => {

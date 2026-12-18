@@ -130,9 +130,13 @@ threshold as "tasks completed."
 **First pitch lock.** Before first pitch, the lineup, must-hits, and threshold are all
 editable. After the lock (a user-set time, or the first check-off, whichever comes first):
 
-- The threshold and must-hits are frozen.
-- Bench substitutions are allowed only for non-required tasks and are logged in the
-  box score.
+- The threshold and must-hits are frozen, except as below (pinch hitters, subs).
+- Bench substitutions are allowed only for non-required, unfinished tasks and are logged
+  in the box score. They open with the **week's** first pitch, not just the day's: once
+  the week has started the lineup can only grow, so a sub is the way to swap a task out
+  even before that day's own first pitch. Runs to win follows the swap: it moves by the
+  difference in runs (in − out, never below 1), so the day stays exactly as hard as before
+  (rules `substitutionThreshold`). Subbing a 1-run task in for a 3-run task drops it by 2.
 - Any active roster task, including one created today, can be added to the bench at any
   time until the game is final. It only counts once it's subbed in, so it never changes
   what a W requires.

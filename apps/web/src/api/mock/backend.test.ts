@@ -315,6 +315,8 @@ describe('mock backend game day', () => {
     expect(after.entries.find((e) => e.id === walk.id)?.role).toBe('subbed_out');
     expect(after.entries.find((e) => e.id === bench.id)).toMatchObject({ role: 'lineup', position: walk.position });
     expect(after.entries.find((e) => e.id === bench.id)?.subbedInAt).not.toBeNull();
+    // Runs to win follows the swap.
+    expect(after.threshold).toBe(Math.max(1, game.threshold + bench.points - walk.points));
   });
 
   it('adds any roster task to today’s bench, even after first pitch', async () => {

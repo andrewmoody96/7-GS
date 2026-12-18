@@ -2,7 +2,7 @@
 // partial flag and post-lock substitutions (GAME_DESIGN §4, DATA_MODEL §4).
 
 import type { LineupPatchDto } from '@7gs/contracts';
-import { LIMITS, localDateOf, pinchHitThreshold, validateCheckoff, type CheckoffRejection } from '@7gs/rules';
+import { LIMITS, localDateOf, pinchHitThreshold, substitutionThreshold, validateCheckoff, type CheckoffRejection } from '@7gs/rules';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { games, lineupEntries, taskDefinitions, type GameRow, type UserRow } from '../db/schema';
@@ -320,7 +320,11 @@ export async function addToBench(tx: Db, user: UserRow, gameId: string, taskId: 
   return game;
 }
 
-/** Post-lock bench substitution: a non-required, unfinished lineup task out, a bench task in. */
+/**
+ * Bench substitution, once the week has had first pitch: a non-required, unfinished lineup
+ * task out, a bench task in. Runs to win follows the swap (rules.substitutionThreshold).
+ * Before the week starts there's nothing to sub: the lineup is still being planned.
+ */
 export async function substitute(
   tx: Db,
   user: UserRow,
@@ -334,24 +338,29 @@ export async function substitute(
   assertBuilt(game);
   assertNotFinal(game, user, now);
   game = await materializeLock(tx, game, now);
-  if (!game.lockedAt) {
-    throw conflict('CONFLICT', 'Substitutions start at first pitch. Before then, edit the lineup instead.', 'NOT_LOCKED');
+  if (!(await isWeekLocked(tx, user, game, now))) {
+    throw conflict('CONFLICT', 'The week hasn’t started yet, so edit the lineup instead.', 'NOT_LOCKED');
   }
   const out = await loadEntry(tx, game, outEntryId);
   const into = await loadEntry(tx, game, inEntryId);
   if (out.role !== 'lineup') throw conflict('CONFLICT', 'Only a task in the lineup can be subbed out.', 'NOT_IN_LINEUP');
   if (out.required) {
-    throw conflict('GAME_LOCKED', 'Must-hits are locked after first pitch and cannot be subbed out.', 'REQUIRED');
+    throw conflict('GAME_LOCKED', 'Must-hits are locked once the week starts and cannot be subbed out.', 'REQUIRED');
   }
   if (out.completedClientAt) throw conflict('CONFLICT', 'A completed task cannot be subbed out.', 'ALREADY_COMPLETED');
   if (into.role !== 'bench') throw conflict('CONFLICT', 'Only a bench task can be subbed in.', 'NOT_ON_BENCH');
+  const threshold = substitutionThreshold(game.threshold ?? 1, out.points, into.points);
+  if (threshold > LIMITS.thresholdMax) {
+    throw conflict('CONFLICT', `Runs to win can't go above ${LIMITS.thresholdMax}.`, 'THRESHOLD_MAX');
+  }
 
   await tx.update(lineupEntries).set({ role: 'subbed_out' }).where(eq(lineupEntries.id, out.id));
   await tx
     .update(lineupEntries)
     .set({ role: 'lineup', position: out.position, required: false, partial: false, subbedInAt: now })
     .where(eq(lineupEntries.id, into.id));
-  return refreshScore(tx, game);
+  const [row] = await tx.update(games).set({ threshold }).where(eq(games.id, game.id)).returning();
+  return refreshScore(tx, row ?? game);
 }
 
 /**

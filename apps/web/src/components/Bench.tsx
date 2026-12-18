@@ -1,11 +1,12 @@
 import type { GameDto, LineupEntryDto } from '@7gs/contracts';
+import { substitutionThreshold } from '@7gs/rules';
 import { useId, useState } from 'react';
 import { useAddToBench, useSubstitute, useTasksQuery } from '../app/queries';
 import { formatTime } from '../lib/format';
 import { benchOf, lineupOf, subbedOutOf } from '../lib/game';
 import { vocab } from '../vocab';
 import { HelpButton } from './Help';
-import { IconStar, IconSwap } from './icons';
+import { IconArrowRight, IconStar, IconSwap } from './icons';
 import { PinchHitSheet } from './PinchHitSheet';
 import { Sheet } from './Sheet';
 
@@ -16,9 +17,9 @@ interface BenchProps {
 }
 
 /**
- * Bench tasks: on standby, they never score on their own. After first pitch one can sub in
- * for a lineup task that isn't a must-hit or done; it takes that spot and scores its own
- * runs, and runs to win doesn't change.
+ * Bench tasks: on standby, they never score on their own. Once the week has started one can
+ * sub in for a lineup task that isn't a must-hit or done; it takes that spot and scores its
+ * own runs, and runs to win moves by the difference in runs.
  */
 export function Bench({ game, locked, final }: BenchProps) {
   const bench = benchOf(game);
@@ -26,7 +27,9 @@ export function Bench({ game, locked, final }: BenchProps) {
   const [outId, setOutId] = useState<string | null>(null);
   const substitute = useSubstitute();
   const outs = lineupOf(game).filter((e) => !e.required && e.completedAt === null);
-  const canSub = locked && !final;
+  const outEntry = outs.find((e) => e.id === outId) ?? null;
+  // Subs open with the week's first pitch (not only today's): the lineup can't shrink then.
+  const canSub = !final && (locked || game.editPolicy === 'additions_only');
   const addToBench = useAddToBench();
   const tasks = useTasksQuery();
   const [addId, setAddId] = useState('');
@@ -42,7 +45,6 @@ export function Bench({ game, locked, final }: BenchProps) {
   const must = vocab.term.required.toLowerCase();
   const points = vocab.term.points.toLowerCase();
   const target = vocab.terms.threshold.toLowerCase();
-  const lockedAt = vocab.term.lockedAt.toLowerCase();
 
   const close = () => {
     setSubIn(null);
@@ -59,8 +61,8 @@ export function Bench({ game, locked, final }: BenchProps) {
               {vocab.term.bench} tasks are on standby. They don’t score on their own, and they don’t count toward {target}.
             </p>
             <p>
-              <strong>Sub one in</strong> from {lockedAt} on, for a task in the lineup that isn’t a {must} and isn’t done yet. It takes
-              that spot and scores its own {points}; {target} stays the same.
+              <strong>Sub one in</strong> once the week has started, for a task in the lineup that isn’t a {must} and isn’t done
+              yet. It takes that spot and scores its own {points}, and {target} moves by the difference.
             </p>
             {game.editPolicy === 'free' ? null : (
               <p>
@@ -157,7 +159,10 @@ export function Bench({ game, locked, final }: BenchProps) {
           </div>
         }
       >
-        <p className="muted">It takes that task’s spot and scores its own {points}. The task it replaces is out for the day.</p>
+        <p className="muted">
+          It takes that task’s spot and scores its own {points}, and {target} moves by the difference. The task it replaces is out
+          for the day.
+        </p>
         {outs.length === 0 ? (
           <p className="empty-line">No eligible spot: {vocab.term.required.toLowerCase()}s and tasks that already scored stay in.</p>
         ) : (
@@ -180,9 +185,37 @@ export function Bench({ game, locked, final }: BenchProps) {
             ))}
           </fieldset>
         )}
+        {subIn && outEntry ? <SubMath before={game.threshold} after={substitutionThreshold(game.threshold, outEntry.points, subIn.points)} /> : null}
         <p className="fine">Substitutions are logged in the {vocab.terms.boxScore.toLowerCase()}.</p>
       </Sheet>
     </section>
+  );
+}
+
+/** "Runs to win 9 → 7": what the switch does to the bar, shown before confirming. */
+function SubMath({ before, after }: { before: number; after: number }) {
+  const target = vocab.terms.threshold;
+  const diff = after - before;
+  return (
+    <div className="phmath" aria-live="polite">
+      <p className="phmath__row">
+        <span className="phmath__label">{target}</span>
+        <span className="phmath__nums">
+          {diff === 0 ? null : (
+            <>
+              <span className="phmath__from">{before}</span>
+              <IconArrowRight width={16} height={16} aria-hidden="true" />
+            </>
+          )}
+          <strong className="phmath__to">{after}</strong>
+        </span>
+      </p>
+      <p className="phmath__note">
+        {diff === 0
+          ? `Same ${vocab.term.points.toLowerCase()} in as out, so ${target.toLowerCase()} stays ${after}.`
+          : `${diff < 0 ? 'Down' : 'Up'} ${vocab.runs(Math.abs(diff)).toLowerCase()}: the difference between the two tasks.`}
+      </p>
+    </div>
   );
 }
 

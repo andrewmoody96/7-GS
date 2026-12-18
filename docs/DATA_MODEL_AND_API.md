@@ -229,8 +229,10 @@ Exposed on `Game.ilHolds`.
    never when its `scheduled_date` is a Sunday or when it is already a makeup game.
 3. A makeup `played_date` must be later in the same series, on a day that has no other
    makeup game (`slot = 2` is unique per user and date).
-4. Must-hits and threshold can't change after `locked_at`. Substitutions after lock may
-   only replace non-required entries.
+4. Must-hits and threshold can't change after `locked_at`, except through pinch hitters
+   and substitutions. Substitutions are allowed once the week has had first pitch, may
+   only replace non-required, unfinished entries, and move the threshold by the
+   difference in points (never below 1).
 5. Check-offs are accepted only when `completed_client_at` falls on `played_date` in local
    time (before midnight) **and** the game isn't final. A device clock may be up to 5 min
    ahead of the server. The finalizer waits a 30-minute settle window after midnight so
@@ -350,7 +352,7 @@ bodies are defined as Zod schemas in `packages/contracts`.
 | GET | `/v1/weeks` | Plannable weeks: current, plus next from Friday (labels `current`, `next`, or `opening` for Opening Week during Spring Training). |
 | GET | `/v1/weeks/:startDate` | The weekly lineup card; builds the week's lineups. `PATCH .../lineup` is free before the week's first pitch and rejected after (`GAME_LOCKED`, reason `WEEK_LOCKED`). |
 | POST | `/v1/games/:id/bench` | Body: `{ taskId }`. Add any active roster task to the bench until the game is final. |
-| POST | `/v1/games/:id/substitutions` | Body: `{ outEntryId, inEntryId }` (a bench entry on the same game). Post-lock, non-required only. |
+| POST | `/v1/games/:id/substitutions` | Body: `{ outEntryId, inEntryId }` (a bench entry on the same game). Once the week has started; non-required only. Threshold moves by (in − out). |
 | GET | `/v1/games/:id/rainout` | Rainout eligibility and makeup date options. |
 | POST | `/v1/games/:id/rainout` | Body: `{ makeupDate }`. Uses an allowance. |
 

@@ -63,6 +63,7 @@ export const RELEASES: readonly ReleaseNote[] = [
       'Today fits your lineup on screen: a slimmer scoreboard and a one-line Last night.',
       'Tips moved behind (?) buttons, so screens are less crowded.',
       'Suspend game on last night’s loss shows its deadline.',
+      'Subs open as soon as the week starts, and runs to win moves by the difference in runs.',
     ],
   },
   {

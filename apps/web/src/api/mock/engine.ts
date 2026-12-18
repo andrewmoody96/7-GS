@@ -66,6 +66,7 @@ import {
   nextGameDate,
   lineupThreshold,
   pinchHitThreshold,
+  substitutionThreshold,
   streakBonusEarned,
   plannableWeeks,
   suspensionOptions,
@@ -1770,15 +1771,23 @@ export function substitute(world: UserWorld, gameId: string, outEntryId: string,
   const game = findGame(world, gameId);
   assertNotFinal(game);
   assertBeforeMidnight(world, game, now);
-  if (!game.lockedAt) {
-    fail(409, 'NOT_ELIGIBLE', 'Before first pitch, edit the lineup instead.', 'NOT_LOCKED');
+  // Subs open with the week's first pitch, not just today's: the lineup can't shrink then.
+  if (!isWeekLocked(world, game, now)) {
+    fail(409, 'NOT_ELIGIBLE', 'The week hasn’t started yet, so edit the lineup instead.', 'NOT_LOCKED');
   }
+  const snapshot = game.snapshot ?? fail(409, 'NOT_ELIGIBLE', 'Open the week’s lineup card first.', 'NOT_BUILT');
   const out = findEntry(game, outEntryId);
   const sub = findEntry(game, inEntryId);
   if (out.role !== 'lineup') fail(409, 'NOT_ELIGIBLE', 'That task isn’t in the lineup.', 'NOT_IN_LINEUP');
   if (out.required) fail(409, 'NOT_ELIGIBLE', 'Must-hits can’t be subbed out.', 'REQUIRED');
   if (out.completedClientAt) fail(409, 'NOT_ELIGIBLE', 'That task already scored.', 'COMPLETED');
   if (sub.role !== 'bench') fail(409, 'NOT_ELIGIBLE', 'Only bench tasks can come in.', 'NOT_ON_BENCH');
+  // Runs to win follows the swap, so the day is exactly as hard as before.
+  const threshold = substitutionThreshold(snapshot.threshold, out.points, sub.points);
+  if (threshold > LIMITS.thresholdMax) {
+    fail(409, 'NOT_ELIGIBLE', `Runs to win can’t go above ${LIMITS.thresholdMax}.`, 'THRESHOLD_MAX');
+  }
+  snapshot.threshold = threshold;
   sub.role = 'lineup';
   sub.required = false;
   sub.position = out.position;
