@@ -6,6 +6,8 @@
 // - evening: at the user's chosen time, only while today's game isn't won yet
 // - last_call: from 10:30 p.m., only while a must-hit is still open
 // - rally: the morning after an appealable loss, while a Rally Cap is held
+// - task: at each task's own time (task_definitions.remind_at), on days it's in the lineup and
+//   not checked off yet; tasks due at the same time share one notification
 // - plan_fri / plan_sun: Friday when next week's card opens; Sunday evening if it's unopened
 // - next_season: once, the last evening of Review Week, if the next season isn't started
 //   (seasons never start on their own; after this there's no more nudging)
@@ -14,7 +16,7 @@ import type { ReminderPrefsDto, ReminderSettingsDto } from '@7gs/contracts';
 import { addDays, calendarPosition, isTheme, localDateOf, localTimeOf, THEME_TERMS, weekday, type LocalDate } from '@7gs/rules';
 import { and, count, eq, gt, inArray, isNotNull, or } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { games, pushSubscriptions, rallyRolls, reminderSends, series, users, type UserRow } from '../db/schema';
+import { games, pushSubscriptions, rallyRolls, reminderSends, series, taskDefinitions, users, type UserRow } from '../db/schema';
 import type { Deps, EmailMessage } from '../deps';
 import { describeError } from '../logger';
 import { uuidv7 } from '../ids';
@@ -24,7 +26,7 @@ import { gamesOn } from './calendar';
 import { evaluateRows, loadEntries } from './lineups';
 
 export interface DueReminder {
-  kind: 'evening' | 'last_call' | 'rally' | 'plan_fri' | 'plan_sun' | 'next_season';
+  kind: 'evening' | 'last_call' | 'rally' | 'task' | 'plan_fri' | 'plan_sun' | 'next_season';
   /** With `kind`, identifies one send (a date or a game). */
   key: string;
   message: PushMessage;
@@ -35,10 +37,19 @@ const DAY_ENDS = '23:55';
 const RALLY_WINDOW = ['08:00', '11:45'] as const;
 const FRIDAY_WINDOW = ['09:00', '21:00'] as const;
 const SUNDAY_WINDOW = ['18:00', '22:00'] as const;
+/** A task reminder still goes out this long after its time (a slow or waking server). */
+const TASK_GRACE_MINUTES = 60;
 
 const between = (time: string, from: string, to: string) => time >= from && time < to;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** 'HH:MM' plus minutes, capped at the end of the day. */
+function addMinutes(time: string, minutes: number): string {
+  const [h, m] = time.split(':').map(Number) as [number, number];
+  const total = Math.min(h * 60 + m + minutes, 24 * 60 - 1);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
 
 function listNames(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? '';
@@ -54,6 +65,7 @@ function prefsOf(user: UserRow): ReminderPrefsDto {
     lastCall: user.remindLastCall,
     rally: user.remindRally,
     plan: user.remindPlan,
+    tasks: user.remindTasks,
     email: user.remindEmail,
   };
 }
@@ -79,6 +91,7 @@ export async function updateReminderPrefs(tx: Db, user: UserRow, patch: Partial<
   if (patch.lastCall !== undefined) set.remindLastCall = patch.lastCall;
   if (patch.rally !== undefined) set.remindRally = patch.rally;
   if (patch.plan !== undefined) set.remindPlan = patch.plan;
+  if (patch.tasks !== undefined) set.remindTasks = patch.tasks;
   if (patch.email !== undefined) set.remindEmail = patch.email;
   if (Object.keys(set).length === 0) return user;
   const [row] = await tx.update(users).set(set).where(eq(users.id, user.id)).returning();
@@ -155,6 +168,8 @@ export async function dueReminders(tx: Db, user: UserRow, now: Date): Promise<Du
       }
     }
   }
+
+  if (user.remindTasks) due.push(...(await dueTaskReminders(tx, user, today, time)));
 
   if (user.remindRally && between(time, RALLY_WINDOW[0], RALLY_WINDOW[1])) {
     const appealable = await tx
@@ -246,6 +261,40 @@ export async function dueReminders(tx: Db, user: UserRow, now: Date): Promise<Du
     }
   }
   return due;
+}
+
+/**
+ * Tasks whose reminder time has come (within the grace window), that are in today's lineup
+ * and not checked off, in a game still being played. One notification per reminder time.
+ */
+async function dueTaskReminders(tx: Db, user: UserRow, today: LocalDate, time: string): Promise<DueReminder[]> {
+  if (time >= DAY_ENDS) return [];
+  const timed = await tx
+    .select({ id: taskDefinitions.id, name: taskDefinitions.name, remindAt: taskDefinitions.remindAt })
+    .from(taskDefinitions)
+    .where(and(eq(taskDefinitions.userId, user.id), eq(taskDefinitions.status, 'active'), isNotNull(taskDefinitions.remindAt)));
+  const dueNow = timed.filter((t) => t.remindAt !== null && between(time, t.remindAt, addMinutes(t.remindAt, TASK_GRACE_MINUTES)));
+  if (dueNow.length === 0) return [];
+  const open = (await gamesOn(tx, user.id, today)).filter((g) => g.status !== 'final' && g.lineupBuiltAt);
+  if (open.length === 0) return [];
+  const entries = await loadEntries(tx, open.map((g) => g.id));
+  const waiting = new Set(entries.filter((e) => e.role === 'lineup' && e.completedClientAt === null).map((e) => e.taskId));
+  // A task in both games of a doubleheader still waits until it's done in each; one reminder either way.
+  const byTime = new Map<string, string[]>();
+  for (const task of dueNow) {
+    if (!waiting.has(task.id)) continue;
+    byTime.set(task.remindAt!, [...(byTime.get(task.remindAt!) ?? []), task.name]);
+  }
+  return [...byTime].map(([at, names]) => ({
+    kind: 'task' as const,
+    key: `${today}:${at}`,
+    message: {
+      title: `Time for ${listNames(names)}`,
+      body: names.length === 1 ? 'It’s in today’s lineup and not checked off yet.' : 'They’re in today’s lineup and not checked off yet.',
+      url: '/',
+      tag: `task-${today}-${at}`,
+    },
+  }));
 }
 
 /** Whether next week's card has been opened (opening it builds the week's lineups). */

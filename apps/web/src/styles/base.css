@@ -497,6 +497,14 @@ code {
   color: var(--gold-text);
 }
 
+.pill--remind {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--accent-soft);
+  color: var(--win);
+}
+
 .pill--soft {
   background: var(--accent-soft);
   color: var(--win);

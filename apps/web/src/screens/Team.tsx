@@ -25,6 +25,7 @@ import { initialPlan, samePlan, WeekPlanGrid, weekPlanBodies } from '../componen
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { AllowanceChips, IlExplainer, TaskGroup, TaskSheet } from '../components/TaskViews';
 import { formatRange, formatTimeOfDay, formatWinPct, signed } from '../lib/format';
+import { isLeaving } from '../lib/tasks';
 import type { CareerDto, SeasonDto, SeriesSummaryDto } from '@7gs/contracts';
 import { historyWeekName, seedsLine, seedTag } from '../lib/playoffs';
 import { vocab } from '../vocab';
@@ -40,6 +41,7 @@ import { useBadgeCount } from './Badges';
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
 export const TEAM_SECTIONS = {
+  tasks: 'Tasks',
   lineups: 'This Week',
   rotation: 'Default Lineups',
   il: 'Injuries',
@@ -126,7 +128,7 @@ export function TeamScreen() {
       {s && totals ? <StatGrid items={seasonStatItems(s, totals.total, [badgesStat(badges)])} /> : null}
       <TitleGrid career={career.data} />
       <nav className="todo teamnav" aria-label={vocab.tabs.team}>
-        <TeamLink to="/team/management" title={vocab.flavor.management} sub="This Week, Default Lineups and Injuries." />
+        <TeamLink to="/team/management" title={vocab.flavor.management} sub="Your tasks, This Week, Default Lineups and Injuries." />
         {s?.format === 'playoffs' ? (
           <TeamLink to="/team/playoffs" title={TEAM_SECTIONS.playoffs} sub="The bracket: seeds, rounds and who’s still in." />
         ) : null}
@@ -152,6 +154,7 @@ export function ManagementScreen() {
   return (
     <SubPage title={vocab.flavor.management}>
       <nav className="todo teamnav" aria-label={vocab.flavor.management}>
+        <TeamLink to="/team/tasks" title={TEAM_SECTIONS.tasks} sub="Edit a task’s runs, notes and reminder time." />
         <TeamLink to="/team/lineups" title={TEAM_SECTIONS.lineups} sub="This week’s days, one by one. Changes here don’t repeat." />
         <TeamLink to="/team/rotation" title={TEAM_SECTIONS.rotation} sub="What each weekday starts with, every new week." />
         <TeamLink
@@ -410,6 +413,36 @@ export function RotationScreen() {
   );
 }
 
+/** Team → Management → Tasks: every task, to edit its runs, notes, reminder or kind. */
+export function TasksScreen() {
+  const tasks = useTasksQuery();
+  const me = useMeQuery();
+  const tasksModal = useTasksModal();
+  const [selected, setSelected] = useState<TaskDto | null>(null);
+  if (tasks.isPending) return <Loading label="Loading your tasks" />;
+  if (tasks.isError) return <ErrorPanel error={tasks.error} onRetry={() => void tasks.refetch()} />;
+  const all = tasks.data;
+  const active = all.filter((t) => t.status === 'active');
+  const injured = all.filter((t) => t.status === 'injured');
+  const leaving = all.filter(isLeaving);
+  const done = all.filter((t) => t.status === 'retired' && t.deletedAt === null);
+  const current = selected ? (all.find((t) => t.id === selected.id) ?? selected) : null;
+  return (
+    <SubPage title={TEAM_SECTIONS.tasks} inManagement>
+      <p className="muted taskspage__lede">Tap a task to change what it’s worth, its notes or its reminder.</p>
+      <button type="button" className="btn taskspage__add" onClick={tasksModal.open}>
+        {vocab.tabs.addTask}
+      </button>
+      {all.length === 0 ? <p className="muted">Nothing yet. Add the habits and to-dos you want to get done.</p> : null}
+      {active.length > 0 ? <TaskGroup title={`Active · ${active.length}`} tasks={active} onSelect={setSelected} /> : null}
+      {injured.length > 0 ? <TaskGroup title={`${vocab.term.paused} · ${injured.length}`} tasks={injured} onSelect={setSelected} /> : null}
+      {leaving.length > 0 ? <TaskGroup title={`Deleted, leaving after this week · ${leaving.length}`} tasks={leaving} onSelect={setSelected} /> : null}
+      {done.length > 0 ? <TaskGroup title={`Done one-offs · ${done.length}`} tasks={done} onSelect={setSelected} /> : null}
+      {current ? <TaskSheet task={current} today={me.data?.today ?? null} onClose={() => setSelected(null)} /> : null}
+    </SubPage>
+  );
+}
+
 export function InjuredListScreen() {
   const tasks = useTasksQuery();
   const me = useMeQuery();
@@ -605,13 +638,9 @@ function SeriesRow({ series: x }: { series: SeriesSummaryDto }) {
 /** /film-room and /film-room?tab=… from before Team existed. */
 export function FilmRoomRedirect() {
   const [params] = useSearchParams();
-  const tasksModal = useTasksModal();
   const tab = params.get('tab');
   const toTasks = tab === 'tasks' || tab === 'roster';
-  useEffect(() => {
-    if (toTasks) tasksModal.open();
-  }, [toTasks, tasksModal]);
-  return <Navigate to={tab === 'rotation' ? '/team/rotation' : toTasks ? '/team' : '/team/lineups'} replace />;
+  return <Navigate to={tab === 'rotation' ? '/team/rotation' : toTasks ? '/team/tasks' : '/team/lineups'} replace />;
 }
 
 export function StarterRedirect() {

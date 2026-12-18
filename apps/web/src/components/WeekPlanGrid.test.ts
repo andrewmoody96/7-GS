@@ -17,7 +17,7 @@ const task = (id: string, status: TaskDto['status'] = 'active'): TaskDto => ({
   createdAt: '2026-10-01T00:00:00.000Z',
   deletedAt: null,
   lockedThrough: null,
-  lockedPoints: null,
+  lockedPoints: null, remindAt: null,
 });
 
 const starter = (weekday: number, lineup: [string, boolean][], bench: string[] = []): StarterDto => ({

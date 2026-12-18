@@ -102,6 +102,8 @@ export const users = pgTable('users', {
   remindLastCall: boolean('remind_last_call').notNull().default(true),
   remindRally: boolean('remind_rally').notNull().default(true),
   remindPlan: boolean('remind_plan').notNull().default(true),
+  /** Each task's own reminder time (task_definitions.remind_at). */
+  remindTasks: boolean('remind_tasks').notNull().default(true),
   remindEmail: boolean('remind_email').notNull().default(false),
   /** The newest release notes (web releaseNotes.ts id) this account has seen; null = none yet. */
   seenRelease: text('seen_release'),
@@ -324,6 +326,8 @@ export const taskDefinitions = pgTable(
     updatedAt: instant('updated_at').notNull(),
     /** Set when the user deletes the task (status retired); null for a one-off retired by completing it. */
     deletedAt: instant('deleted_at'),
+    /** A reminder at this local time on days the task is in the lineup and not done yet. */
+    remindAt: timeOfDay('remind_at'),
   },
   (t) => [
     index('task_definitions_user_idx').on(t.userId),

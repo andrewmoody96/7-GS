@@ -51,6 +51,20 @@ const deps: Deps = {
 // Create (or load) the push key pair now, so the first request doesn't have to.
 void deps.pusher.publicKey().catch((error: unknown) => log.error('Push keys unavailable', { error: String(error) }));
 
+let reminding: Promise<void> | null = null;
+/** Reminders run every minute on their own (task reminders name a time), never overlapping. */
+function remind(): Promise<void> {
+  reminding ??= runReminders(deps, systemClock.now())
+    .then((report) => {
+      if (report.sent > 0) log.info('Reminders sent', { ...report });
+    })
+    .catch((error: unknown) => log.error('Reminders crashed', { error: String(error) }))
+    .finally(() => {
+      reminding = null;
+    });
+  return reminding;
+}
+
 let finalizing: Promise<void> | null = null;
 function finalize(): Promise<void> {
   // Never overlap runs.
@@ -58,11 +72,8 @@ function finalize(): Promise<void> {
     .then((report) => {
       if (report.datesSettled > 0 || report.failures > 0) log.info('Finalizer run', { ...report });
     })
-    // Reminders ride the same loop, after the day's games are settled.
-    .then(() => runReminders(deps, systemClock.now()))
-    .then((report) => {
-      if (report.sent > 0) log.info('Reminders sent', { ...report });
-    })
+    // Reminders also run here, right after the day's games are settled.
+    .then(() => remind())
     // The weekly admin email (Mondays from 8 a.m.).
     .then(() => runAdminDigest(deps, systemClock.now()))
     .then((report) => {
@@ -91,12 +102,15 @@ const server = serve({ fetch: createApp(deps).fetch, port: config.port }, (info)
 // then keep settling every interval. Requests are safe meanwhile: games lock per row.
 void finalize();
 const timer = setInterval(() => void finalize(), config.finalizerIntervalMs);
+const reminderTimer = setInterval(() => void remind(), config.reminderIntervalMs);
 
 async function shutdown(signal: string): Promise<void> {
   log.info(`Shutting down (${signal})`);
   clearInterval(timer);
+  clearInterval(reminderTimer);
   server.close();
   await finalizing;
+  await reminding;
   await database.close();
   process.exit(0);
 }

@@ -225,6 +225,8 @@ export const Task = z.object({
   lockedThrough: LocalDate.nullable(),
   /** The task's runs on those locked days, when they differ from `points`. */
   lockedPoints: Points.nullable(),
+  /** A reminder at this time on days the task is in the lineup and not done yet. */
+  remindAt: TimeOfDay.nullable(),
 });
 
 export const TaskCreate = z.object({
@@ -232,6 +234,7 @@ export const TaskCreate = z.object({
   notes: z.string().max(LIMITS.notesMax).nullable().optional(),
   points: TaskPoints.default(1),
   kind: z.enum(TASK_KINDS).default('recurring'),
+  remindAt: TimeOfDay.nullable().optional(),
 });
 
 export const TaskUpdate = z
@@ -240,6 +243,7 @@ export const TaskUpdate = z
     notes: z.string().max(LIMITS.notesMax).nullable(),
     points: TaskPoints,
     kind: z.enum(TASK_KINDS),
+    remindAt: TimeOfDay.nullable(),
   })
   .partial();
 
@@ -789,6 +793,8 @@ export const ReminderPrefs = z.object({
   rally: z.boolean(),
   /** Friday when next week's card opens, and Sunday evening if it hasn't been opened. */
   plan: z.boolean(),
+  /** Each task's own reminder time (Task.remindAt), on days it's in the lineup and not done. */
+  tasks: z.boolean(),
   /** Also send reminders by email. */
   email: z.boolean(),
 });

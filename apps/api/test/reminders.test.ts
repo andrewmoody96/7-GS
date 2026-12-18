@@ -40,7 +40,7 @@ async function setup() {
       },
     });
   }
-  return { t, token, pusher };
+  return { t, token, pusher, ids };
 }
 
 function entry(game: GameDto, name: string) {
@@ -60,6 +60,7 @@ describe('reminder settings', () => {
       lastCall: true,
       rally: true,
       plan: true,
+      tasks: true,
       email: false,
       emailAvailable: false,
       pushKey: 'BMemoryPushPublicKeyForTests',
@@ -130,6 +131,52 @@ describe('sending reminders', () => {
       await t.reminders();
     }
     expect(pusher.sent).toHaveLength(0);
+  });
+
+  it('reminds at a task’s own time while it’s in the lineup and not done, one notification per time', async () => {
+    const { t, token, pusher, ids } = await setup();
+    await t.ok('subscribePush', { token, body: SUB });
+    for (const name of ['Gym', 'Read'] as const) {
+      const task = await t.ok('updateTask', { token, params: { taskId: ids[name]! }, body: { remindAt: '07:00' } });
+      expect(task.remindAt).toBe('07:00');
+    }
+
+    t.at('2026-10-05', '06:55', CHICAGO);
+    await t.ok('getToday', { token });
+    await t.reminders();
+    expect(pusher.sent).toHaveLength(0);
+    t.at('2026-10-05', '07:01', CHICAGO);
+    await t.reminders();
+    await t.reminders(); // never twice
+    expect(pusher.sent.map((s) => s.message)).toEqual([
+      expect.objectContaining({ title: 'Time for Gym and Read', body: 'They’re in today’s lineup and not checked off yet.', url: '/' }),
+    ]);
+
+    // Tuesday: Read is done first, so only Gym.
+    t.at('2026-10-06', '06:30', CHICAGO);
+    const game = (await t.ok('getToday', { token })).games[0]!;
+    await t.ok('completeEntry', {
+      token,
+      params: { gameId: game.id, entryId: entry(game, 'Read').id },
+      body: { clientAt: t.clock.now().toISOString() },
+    });
+    t.at('2026-10-06', '07:05', CHICAGO);
+    await t.reminders();
+    expect(pusher.sent).toHaveLength(2);
+    expect(pusher.sent[1]!.message).toMatchObject({ title: 'Time for Gym', body: 'It’s in today’s lineup and not checked off yet.' });
+
+    // Wednesday: an hour past the time is too late; Thursday: switched off in Settings.
+    t.at('2026-10-07', '08:01', CHICAGO);
+    await t.ok('getToday', { token });
+    await t.reminders();
+    await t.ok('updateReminders', { token, body: { tasks: false } });
+    t.at('2026-10-08', '07:05', CHICAGO);
+    await t.ok('getToday', { token });
+    await t.reminders();
+    expect(kinds(pusher).filter((k) => k === 'task')).toHaveLength(2);
+
+    // Clearing the time stops it too.
+    expect((await t.ok('updateTask', { token, params: { taskId: ids.Gym! }, body: { remindAt: null } })).remindAt).toBeNull();
   });
 
   it('offers a Rally Cap the morning after an appealable loss', async () => {

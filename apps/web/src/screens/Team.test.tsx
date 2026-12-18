@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import { createQueryClient } from '../app/queries';
 import { AppProviders } from '../app/routes';
 import { evaluateAchievements, type Theme } from '@7gs/rules';
 import { applyTheme } from '../vocab';
-import { ChangesScreen, ManagementScreen, RotationScreen, TeamScreen } from './Team';
+import { ChangesScreen, ManagementScreen, RotationScreen, TasksScreen, TeamScreen } from './Team';
 import { StandingsScreen } from './LeagueStandings';
 
 function renderAt(path: string, theme: Theme) {
@@ -20,6 +20,7 @@ function renderAt(path: string, theme: Theme) {
         <Routes>
           <Route path="/team" element={<TeamScreen />} />
           <Route path="/team/management" element={<ManagementScreen />} />
+          <Route path="/team/tasks" element={<TasksScreen />} />
           <Route path="/team/rotation" element={<RotationScreen />} />
           <Route path="/team/settings/changes" element={<ChangesScreen />} />
           <Route path="/team/standings" element={<StandingsScreen />} />
@@ -46,11 +47,30 @@ describe('Team', () => {
     expect(nav.querySelector('strong')?.textContent).toBe('Coaching');
   });
 
-  it('opens a page with This Week, Default Lineups and Injuries', async () => {
+  it('opens a page with Tasks, This Week, Default Lineups and Injuries', async () => {
     renderAt('/team/management', 'hockey');
     expect(screen.getByRole('heading', { name: 'Coaching' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Coaching' });
-    expect([...nav.querySelectorAll('strong')].map((el) => el.textContent)).toEqual(['This Week', 'Default Lineups', 'Injuries']);
+    expect([...nav.querySelectorAll('strong')].map((el) => el.textContent)).toEqual(['Tasks', 'This Week', 'Default Lineups', 'Injuries']);
+  });
+
+  it('edits a task’s reminder time from Management → Tasks', async () => {
+    const user = userEvent.setup();
+    const { api } = renderAt('/team/tasks', 'baseball');
+    const first = (await screen.findAllByRole('button', { name: /best/ }))[0]!;
+    await user.click(first);
+    const remind = await screen.findByRole('switch', { name: 'Remind me' });
+    expect(remind).toHaveAttribute('aria-checked', 'false');
+    await user.click(remind);
+    const at = screen.getByLabelText('At');
+    expect(at).toHaveValue('08:00');
+    fireEvent.change(at, { target: { value: '06:30' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => {
+      const { tasks } = await api.call('listTasks', {});
+      expect(tasks.filter((t) => t.remindAt === '06:30')).toHaveLength(1);
+    });
+    expect(await screen.findByText('6:30 AM')).toBeInTheDocument();
   });
 
   it('leads back through Coaching from Default Lineups', () => {

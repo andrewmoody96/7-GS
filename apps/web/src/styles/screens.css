@@ -2084,6 +2084,28 @@ button.cell:hover {
   margin-top: 6px;
 }
 
+/* Team → Management → Tasks. */
+.taskspage__lede {
+  margin: 0 0 10px;
+}
+
+.taskspage__add {
+  margin-bottom: 14px;
+}
+
+/* Task sheet: Remind me. */
+.remindme .field__hint {
+  margin: 2px 0 0;
+}
+
+.remindme .reminders__time {
+  margin-top: 8px;
+}
+
+.remindme__warn {
+  color: var(--gold-text);
+}
+
 /* ── Sign-in code ────────────────────────────────────────────────────────── */
 
 .codeentry {

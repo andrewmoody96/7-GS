@@ -10,6 +10,7 @@ import {
   FilmRoomRedirect,
   HistoryScreen,
   InjuredListScreen,
+  TasksScreen,
   LineupsScreen,
   ManagementScreen,
   RotationScreen,
@@ -71,6 +72,7 @@ export function AppRoutes() {
         <Route path="team/rotation" element={<RotationScreen />} />
         <Route path="team/rotation/:weekday" element={<StarterEditorScreen />} />
         <Route path="team/il" element={<InjuredListScreen />} />
+        <Route path="team/tasks" element={<TasksScreen />} />
         <Route path="team/history" element={<HistoryScreen />} />
         <Route path="team/history/series/:seriesId" element={<PastSeriesScreen />} />
         <Route path="setup" element={<SetupScreen />} />

@@ -405,7 +405,7 @@ export class MockBackend {
   };
 }
 
-const DEFAULT_REMINDERS: ReminderPrefsDto = { evening: true, eveningAt: '20:00', lastCall: true, rally: true, plan: true, email: false };
+const DEFAULT_REMINDERS: ReminderPrefsDto = { evening: true, eveningAt: '20:00', lastCall: true, rally: true, plan: true, tasks: true, email: false };
 
 function demoReminders(world: UserWorld): ReminderSettingsDto {
   const prefs = { ...DEFAULT_REMINDERS, ...world.reminders, email: false };

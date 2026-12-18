@@ -176,6 +176,13 @@
       "when": 1797429476431,
       "tag": "0024_off_day",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797566622372,
+      "tag": "0025_task_reminders",
+      "breakpoints": true
     }
   ]
 }
