@@ -63,6 +63,7 @@ Pull requests can merge into `main` whenever they're ready (the GitHub Pages dem
 
 ## History
 
+- **1.4.7-beta** (December 2026): This Week redesigned for every screen: a day picker (a strip on phones, a list beside the day on tablets and computers) and the picked day edited in place, one change at a time (must-hit, order, bench, remove, add). The screen uses the full width on tablets and computers.
 - **1.4.6-beta** (December 2026): the offline cache for today, the current series, tasks and starters answers only when the network fails, no longer after a 4-second timeout, which had shown an old series (e.g. from before a Scorer's review) as current.
 - **1.4.5-beta** (December 2026): Scorer's review, the morning after: last night's unchecked lineup tasks can be checked off once, counting at 11:59:59 p.m. (migration 0022); games go final at midnight instead of 12:30 a.m.; the account's time zone follows the phone unless set to a fixed one (Team & account); makeup games labelled "Makeup" on the series strip.
 - **1.4.4-beta** (December 2026): admin only: a read-only Query page (SQL editor with suggestions and Format, sortable pages of 50 rows, CSV download; 20-second limit); a weekly Monday email to admins about sign-ups, refused or unused sign-ins and activity; a 90-day log of sign-in requests (migration 0021).

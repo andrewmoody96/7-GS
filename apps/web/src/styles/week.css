@@ -133,115 +133,188 @@
   gap: 10px;
 }
 
-.weekdays {
+/* ── The week: a day picker and the picked day ───────────────────────────────
+   Phones: the seven days are a strip across the top, the day below. Wider screens
+   (see the media query at the end): a list of days down the left, the day beside it. */
+
+.wk {
   display: grid;
   gap: 10px;
 }
 
-.weekday {
+.wk__days {
   display: grid;
-  gap: 8px;
-  padding: 12px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.wkday {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wkday.is-today {
+  border-color: var(--gold-500);
+}
+
+.wkday.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.wkday__when {
+  display: grid;
+  justify-items: center;
+  line-height: 1.1;
+}
+
+.wkday__dow {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.wkday__num {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* The day's name and summary only fit in the wider list. */
+.wkday__what {
+  display: none;
+}
+
+.wkbadge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  max-width: 100%;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--chyron);
+  color: var(--chyron-text);
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.wkbadge b {
+  font-size: 0.8rem;
+}
+
+.wkbadge__more {
+  display: none;
+}
+
+.wkbadge--win {
+  background: var(--win-soft);
+  color: var(--win);
+}
+
+.wkbadge--loss {
+  background: var(--loss-soft);
+  color: var(--loss);
+}
+
+.wkbadge--quiet {
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+}
+
+.wkbadge--live {
+  background: var(--gold-500);
+  color: var(--ink-900);
+}
+
+.wk__panel {
+  min-width: 0;
+}
+
+.wkpanel {
+  display: grid;
+  gap: 12px;
+}
+
+.wkpanel__moved {
+  padding: 8px 12px;
+  border-radius: var(--radius-m);
+  background: var(--surface-sunken);
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.wkpanel__empty {
+  padding: 14px;
+  border-radius: var(--radius-l);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.wkpanel__kicker,
+.wkg__kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.wkg {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
   border-radius: var(--radius-l);
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow-1);
 }
 
-.weekday.is-today {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent), var(--shadow-1);
-}
-
-.weekday__head {
+.wkg__head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.weekday__dow {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.15rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.weekday__date {
-  color: var(--text-muted);
-  font-size: 0.85rem;
-}
-
-.weekday__moved {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  font-style: italic;
-}
-
-.dayg {
-  display: grid;
-  gap: 8px;
-}
-
-.dayg + .dayg {
-  padding-top: 10px;
-  border-top: 1px dashed var(--border-strong);
-}
-
-.dayg__top {
-  display: flex;
-  justify-content: space-between;
   align-items: flex-start;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
 }
 
-.dayg__starter {
-  font-weight: 600;
+.wkg__who {
+  min-width: 0;
 }
 
-.dayg__meta {
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
-.dayg__rtw {
-  flex: none;
-  display: grid;
-  justify-items: center;
-  min-width: 64px;
-  padding: 4px 8px 6px;
-  border-radius: var(--radius-m);
-  background: var(--tile);
-  color: var(--tile-text);
-}
-
-.dayg__rtwnum {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.5rem;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.dayg__rtwlabel {
-  font-size: 0.6rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #b9c3bd;
-}
-
-.dayg__raise {
+.wkg__title {
   margin-top: 2px;
   font-family: var(--font-display);
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--gold-300);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
 }
 
-.dayg__status {
+.wkg__status {
+  margin-top: 4px;
   font-family: var(--font-display);
   font-size: 0.8rem;
   font-weight: 600;
@@ -249,123 +322,268 @@
   text-transform: uppercase;
 }
 
-.dayg__status--win {
+.wkg__status--win {
   color: var(--win);
 }
 
-.dayg__status--loss {
+.wkg__status--loss {
   color: var(--loss);
 }
 
-.dayg__status--live {
-  color: var(--loss);
+.wkg__status--live {
+  color: var(--gold-text);
 }
 
-.dayg__status--nd {
+.wkg__status--nd {
   color: var(--text-muted);
 }
 
-.daylineup {
+.wkg__rtw {
+  flex: none;
   display: grid;
+  justify-items: end;
+  padding: 6px 12px 7px;
+  border-radius: var(--radius-m);
+  background: var(--chyron);
+  color: var(--chyron-text);
 }
 
-.daylineup__item {
+.wkg__rtwlabel {
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.wkg__rtwline {
+  font-size: 0.85rem;
+}
+
+.wkg__rtwnum {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.wkg__raise {
+  font-size: 0.7rem;
+  color: var(--gold-300);
+}
+
+.wkg__sect {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 4px;
+}
+
+.wkg__h {
+  display: flex;
   align-items: center;
-  column-gap: 8px;
-  row-gap: 2px;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.wkg__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--surface-sunken);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+}
+
+.wkg__legend {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+}
+
+.wkrows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wkrow {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
   padding: 6px 0;
-  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--surface-sunken);
 }
 
-.daylineup__item:first-child {
-  border-top: 0;
-}
-
-.daylineup__pos {
+.wkrow__pos {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background: var(--surface-sunken);
-  font-family: var(--font-display);
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.daylineup__item.is-done .daylineup__pos {
-  background: var(--win);
-  color: var(--surface);
-}
-
-.daylineup__name {
-  font-size: 0.9rem;
-  font-weight: 500;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.daylineup__runs {
   font-family: var(--font-display);
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-muted);
-  white-space: nowrap;
 }
 
-.daylineup__pills {
-  grid-column: 2 / 4;
+.wkrow.is-done .wkrow__pos {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.wkrow__name {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wkrow__name .taskname {
+  max-width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.wkrow__sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.wkrow__pills {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
 
-.daybench {
-  padding: 8px 10px;
-  border-radius: var(--radius-m);
-  background: var(--surface-2);
+/* Phones: runs sit under the name; the row's tools live behind ⋯. */
+.wkrow__runs,
+.wkrow__tools {
+  display: none;
 }
 
-.daybench__title {
-  font-family: var(--font-display);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.wkrow--bench .wkrow__name .taskname {
   color: var(--text-muted);
 }
 
-.daybench__item {
-  display: flex;
-  flex-wrap: wrap;
+.mustchip {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 8px;
-  padding: 4px 0;
+  justify-content: center;
+  gap: 5px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-faint);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
 }
 
-.daybench__name {
+.mustchip.is-on {
+  border-color: var(--pennant-300);
+  background: var(--loss-soft);
+  color: var(--loss);
+}
+
+.mustchip.is-on svg {
+  fill: currentColor;
+}
+
+.mustchip__label {
+  display: none;
+}
+
+.wkrow__more {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.wkrow__promote {
+  grid-column: 2 / -1;
+  justify-self: start;
+}
+
+.wkg__add {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 0.875rem;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.dayg__actions {
+.wkg__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 8px;
 }
 
-.dayg__actions .btn {
-  flex: 1 1 auto;
+.rowmenu {
+  display: grid;
+  gap: 8px;
 }
 
-/* ── Pinch-hit math ──────────────────────────────────────────────────────── */
+.rowmenu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowmenu__item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rowmenu__item--danger {
+  color: var(--loss);
+}
 
 .phmath {
   display: grid;
@@ -492,14 +710,17 @@
   grid-column: 1 / -1;
 }
 
-/* ── Desktop: the week as a board ─────────────────────────────────────────────
-   Seven equal-width, equal-height day columns in one row. The board fits the
-   window; a long day (a doubleheader) scrolls inside its own column, and each
-   column's actions sit on the same baseline. Phones keep the stacked list. */
+/* ── Wider screens (tablets, computers): the days down the left, the day beside ──
+   The screen uses the room instead of the phone's column. */
 
 @media (min-width: 768px) {
   .app__main:has(.screen--board) {
-    max-width: min(1760px, 100%);
+    max-width: min(1320px, 100%);
+  }
+
+  /* Wide shells keep most screens in the phone's column; this one uses the room. */
+  .screen.screen--board {
+    max-width: 1240px;
   }
 
   .weekbanner {
@@ -507,57 +728,13 @@
     align-items: center;
   }
 
-  /* Let the board shrink to the window so only the board scrolls sideways. */
-  .screen--board > *,
-  .weekcard,
-  .weekdays {
-    min-width: 0;
-  }
-
-  /* A compact header so the board gets the height. */
-  .screen--board {
-    gap: 10px;
-  }
-
   .screen--board .screen__head {
     padding-top: 0;
   }
 
-  .screen--board .screen__title {
-    font-size: 1.6rem;
-  }
-
-  .screen--board > .segmented {
-    width: fit-content;
-    min-width: 360px;
-  }
-
-  .screen--board > .segmented .segmented__item {
-    padding-inline: 24px;
-  }
-
-  /* The week switch sits beside the banner instead of on its own row. */
-  .weekhead {
-    display: flex;
-    align-items: stretch;
-    gap: 10px;
-  }
-
-  .weekhead .weekbanner {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .weekhead__switch {
-    order: 2;
-    flex: none;
-    display: flex;
-    align-items: center;
-    max-width: 320px;
-  }
-
   .weekhead__switch .segmented {
-    align-self: center;
+    width: fit-content;
+    min-width: 340px;
   }
 
   .weekhead__switch .segmented__item {
@@ -574,172 +751,166 @@
     margin-right: 10px;
   }
 
-  .weekdays {
-    display: flex;
-    align-items: stretch;
-    gap: 10px;
-    /* Days keep a readable width; if the window is too narrow for all seven, the board
-       scrolls sideways (snapping to days) rather than squeezing them. */
-    position: relative;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scrollbar-width: thin;
-    /* Fills the window below the board's own top edge (set by WeekCard), so the whole
-       week is visible at once; never shorter than a useful board. */
-    height: max(340px, calc(100dvh - var(--board-top, 420px) - var(--nav-h) - var(--safe-bottom) - 16px));
+  .wk {
+    grid-template-columns: minmax(250px, 320px) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
   }
 
-  .weekday {
-    /* Contains absolutely positioned bits (screen-reader labels) so they scroll with it. */
-    position: relative;
-    flex: 1 0 150px;
-    min-width: 0;
-    scroll-snap-align: start;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 0 10px 10px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-gutter: stable;
-    /* A soft shadow at the bottom edge while there's more to scroll ("scroll shadow"):
-       the cover scrolls with the content and hides the shadow once you reach the end. */
-    background:
-      linear-gradient(transparent, var(--surface) 70%) center bottom / 100% 36px no-repeat local,
-      radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 0.22), transparent) center bottom / 100% 12px no-repeat scroll,
-      var(--surface);
-  }
-
-  /* The day being edited gets room to work; its neighbours narrow. */
-  .weekday:has(.dayg__editor) {
-    flex-grow: 3;
-    flex-basis: 340px;
-  }
-
-  .weekday__head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin: 0 -10px;
-    padding: 10px 10px 6px;
+  .wk__days {
+    grid-template-columns: none;
+    gap: 4px;
+    padding: 8px;
+    border-radius: var(--radius-l);
+    border: 1px solid var(--border);
     background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-1);
+    position: sticky;
+    top: 12px;
   }
 
-  .weekday__dow {
+  .wkday {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    justify-items: stretch;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-color: transparent;
+    background: transparent;
+    text-align: left;
+  }
+
+  .wkday.is-today:not(.is-selected) {
+    border-color: var(--gold-500);
+  }
+
+  .wkday__dow {
     font-size: 1rem;
   }
 
-  .weekday__head .tag {
-    font-size: 0.65rem;
+  .wkday__num {
+    font-size: 0.75rem;
   }
 
-  /* The last game in a column fills it, so actions line up at the bottom. */
-  .dayg {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+  .wkday__what {
+    display: grid;
+    min-width: 0;
   }
 
-  .dayg:last-child {
-    flex: 1 0 auto;
-  }
-
-  .dayg__actions {
-    margin-top: auto;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .dayg__actions .btn {
-    width: 100%;
-    flex: none;
-    white-space: nowrap;
-  }
-
-  /* Runs to win becomes one compact line under the starter, so names get the width. */
-  .dayg__top {
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .dayg__starter {
+  .wkday__title {
+    font-weight: 600;
     font-size: 0.9rem;
-    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .dayg__rtw {
+  .wkday__sub {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .wkbadge {
+    padding: 3px 8px;
+    font-size: 0.68rem;
+  }
+
+  .wkbadge b {
+    font-size: 0.95rem;
+  }
+
+  .wkbadge__more {
+    display: inline;
+  }
+
+  .wkg {
+    padding: 18px 20px;
+  }
+
+  .wkg__title {
+    font-size: 1.6rem;
+  }
+
+  .wkg__rtw {
+    padding: 8px 14px;
+  }
+
+  .wkg__rtwnum {
+    font-size: 2rem;
+  }
+
+  /* Each task on one line: name, runs, must-hit, then its tools. */
+  .wkrow {
+    grid-template-columns: 30px minmax(0, 1fr) auto auto;
+    gap: 10px;
+    min-height: 50px;
+  }
+
+  .wkrow--edit {
+    grid-template-columns: 30px minmax(0, 1fr) auto auto auto;
+  }
+
+  .wkrow--bench.wkrow--edit {
+    grid-template-columns: 30px minmax(0, 1fr) auto auto;
+  }
+
+  .wkrow__name {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: flex-start;
-    gap: 0 6px;
-    min-width: 0;
-    width: 100%;
-    padding: 3px 8px 4px;
+    align-items: center;
+    gap: 4px 8px;
   }
 
-  .dayg__rtwnum {
-    font-size: 1.15rem;
-  }
-
-  .dayg__rtwlabel {
-    font-size: 0.6rem;
-    letter-spacing: 0.06em;
-  }
-
-  .dayg__raise {
-    margin-top: 0;
-    margin-left: auto;
-  }
-
-  .daylineup__item {
-    grid-template-columns: 20px minmax(0, 1fr) auto;
-    column-gap: 6px;
-    padding: 5px 0;
-  }
-
-  .daylineup__name {
-    font-size: 0.84rem;
-    line-height: 1.25;
-  }
-
-  .daybench {
-    padding: 6px 8px;
-  }
-
-  .daybench__item {
-    display: grid;
-    gap: 4px;
-  }
-
-  .daybench__name {
-    font-size: 0.82rem;
-  }
-
-  .daybench__item .btn {
-    width: 100%;
-    min-width: 0;
-    padding-inline: 6px;
-    gap: 4px;
-    font-size: 0.72rem;
-  }
-
-  .daybench__item .btn svg {
-    flex: none;
-  }
-
-  .ilholds {
-    margin-top: 0;
-    padding: 8px 10px;
-  }
-
-  .ilholds__note {
+  .wkrow__sub,
+  .wkrow__more {
     display: none;
   }
 
-  .ilholds__name {
-    font-size: 0.84rem;
+  .wkrow__runs {
+    display: inline-flex;
+  }
+
+  .wkrow__tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .mustchip {
+    height: 34px;
+    padding: 0 12px;
+  }
+
+  .mustchip__label {
+    display: inline;
+  }
+
+  .wkrow__promote {
+    grid-column: auto;
+  }
+}
+
+/* Computers and iPad landscape: the week switch sits beside the banner. */
+@media (min-width: 1024px) {
+  .weekhead {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .weekhead .weekbanner {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .weekhead__switch {
+    order: 2;
+    flex: none;
+    display: flex;
+    align-items: center;
+    max-width: 360px;
   }
 }

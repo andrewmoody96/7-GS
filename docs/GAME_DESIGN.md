@@ -169,9 +169,12 @@ no-decision stays one.
 
 Like a fantasy lineup, each series is planned as a week.
 
-- **The card:** Film Room shows all 7 days of a week. Each day starts from its weekday
-  starter; opening the card builds the week's lineups so they can be edited. (Starter
-  edits after that apply from the next unbuilt day.)
+- **The card:** Team → Management → This Week shows all 7 days of a week. Each day starts
+  from its weekday starter; opening the card builds the week's lineups so they can be
+  edited. (Starter edits after that apply from the next unbuilt day.) The days are a
+  picker (a strip on phones, a list beside the day on tablets and computers), opening on
+  today or the first day still to play; the picked day shows its lineup. While the week is
+  being planned, each change (must-hit, order, bench, remove, add) saves as it's made.
 - **When it opens:** the current week any time, and next week from **Friday** on, so a
   weekend "game planning" session can set the whole upcoming series. During Spring
   Training, Opening Week is open right away.
