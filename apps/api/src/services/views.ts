@@ -3,7 +3,7 @@
 
 import { seasonTitles } from './leagueStandings';
 import type { GameDto, GameSummaryDto, SeasonDto, SeriesDto, SeriesSummaryDto } from '@7gs/contracts';
-import { addDays, displayMargin, weekday, type Theme } from '@7gs/rules';
+import { addDays, displayMargin, roundOf, weekday } from '@7gs/rules';
 import { eq, inArray } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { rallyRolls, seasons, type EntryRow, type GameRow, type SeasonRow, type SeriesRow, type UserRow } from '../db/schema';
@@ -13,6 +13,8 @@ import { seasonFinalGames, seasonWinStreaks, seriesGames } from './standings';
 import { ensureStarters, projectStarter, startersThresholds, type StarterProjection } from './starters';
 import { editPolicyOf, weekLocks } from './weeks';
 import { holdsByGame } from './ilHolds';
+import { isPlayoffSeason, seasonPlayoffsOf } from './playoffs';
+import { themeOf } from './users';
 
 async function projections(
   tx: Db,
@@ -122,6 +124,17 @@ export function seriesSummaryView(row: SeriesRow, seasonNumber: number): SeriesS
     losses: row.losses,
     result: row.result,
     ironMan: row.closedAt ? row.ironMan : null,
+    ...seriesKindView(row),
+  };
+}
+
+/** 2.0: what a week is (regular, playoff, Exhibition, undecided) and its round and seeds. */
+function seriesKindView(row: SeriesRow): Pick<SeriesDto, 'kind' | 'round' | 'yourSeed' | 'opponentSeed'> {
+  return {
+    kind: row.kind,
+    round: row.kind === 'regular' ? null : roundOf(row.number),
+    yourSeed: row.yourSeed,
+    opponentSeed: row.opponentPlayoffSeed,
   };
 }
 
@@ -141,11 +154,13 @@ export async function seriesView(tx: Db, user: UserRow, row: SeriesRow, now: Dat
     losses: row.losses,
     result: row.result,
     ironMan: row.closedAt ? row.ironMan : null,
+    ...seriesKindView(row),
     games: rows.map((g) => toSummary(g, snapshotOf(g, proj.get(g.id)))),
   };
 }
 
-export async function seasonView(tx: Db, row: SeasonRow, theme: Theme = 'baseball'): Promise<SeasonDto> {
+export async function seasonView(tx: Db, user: UserRow, row: SeasonRow): Promise<SeasonDto> {
+  const theme = themeOf(user);
   const streaks = await seasonWinStreaks(tx, row.id);
   const finals = await seasonFinalGames(tx, row.id);
   const displayDifferential = finals.reduce(
@@ -171,5 +186,16 @@ export async function seasonView(tx: Db, row: SeasonRow, theme: Theme = 'basebal
     currentWinStreak: streaks.current,
     longestWinStreak: streaks.longest,
     titles: await seasonTitles(tx, row),
+    format: isPlayoffSeason(user, row.number) ? 'playoffs' : 'classic',
+    playoffs: await seasonPlayoffsView(tx, user, row),
   };
+}
+
+/** A 2.0 season's postseason once the regular season is over. */
+async function seasonPlayoffsView(tx: Db, user: UserRow, row: SeasonRow): Promise<SeasonDto['playoffs']> {
+  if (row.status === 'upcoming') return null;
+  const p = await seasonPlayoffsOf(tx, user, row, { race: false });
+  if (!p?.bracket) return null;
+  const { qualified, seed, outIn, conferenceChampion, leagueChampion } = p.bracket.player;
+  return { qualified, seed, outIn, conferenceChampion, leagueChampion };
 }

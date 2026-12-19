@@ -209,6 +209,16 @@ export function useStandingsQuery(seasonId: string | null) {
   });
 }
 
+/** A 2.0 season's bracket (404 for a 1.x season), refreshed with the game day. */
+export function useBracketQuery(seasonId: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['standings', seasonId, 'bracket'],
+    queryFn: () => api.call('getBracket', { params: { seasonId: seasonId! } }),
+    enabled: seasonId !== null,
+  });
+}
+
 export function useCareerQuery() {
   const api = useApi();
   return useQuery({ queryKey: ['career'], queryFn: () => api.call('getCareer') });
@@ -711,22 +721,26 @@ export function useAddTask() {
   return useMutation({
     mutationFn: async (v: {
       body: NewTaskBody;
-      schedule: { game: GameDto; required: boolean } | null;
-      /** Weekdays (1 = Mon) whose default lineup gets the task, with whether it's a must-hit. */
-      everyWeek?: { weekdays: number[]; required: boolean; today: LocalDate } | null;
+      /** A day this week: into its lineup (a must-hit or not) or onto its bench. */
+      schedule: { game: GameDto; required: boolean; role?: 'lineup' | 'bench' } | null;
+      /** Weekdays (1 = Mon) whose default lineup (or bench) gets the task, with whether it's a must-hit. */
+      everyWeek?: { weekdays: number[]; required: boolean; today: LocalDate; role?: 'lineup' | 'bench' } | null;
     }) => {
       const task = await api.call('createTask', { body: v.body });
       let game: GameDto | null = null;
       if (v.schedule) {
-        const { game: target, required } = v.schedule;
+        const { game: target, required, role = 'lineup' } = v.schedule;
+        const entry = role === 'bench' ? newBenchEntry(target, task.id) : newEntry(target, task.id, required);
         game =
           target.editPolicy === 'free'
-            ? await api.call('patchLineup', { params: { gameId: target.id }, body: { entries: [...keptEntries(target), newEntry(target, task.id, required)] } })
-            : await api.call('addPinchHitter', { params: { gameId: target.id }, body: { taskId: task.id, required } });
+            ? await api.call('patchLineup', { params: { gameId: target.id }, body: { entries: [...keptEntries(target), entry] } })
+            : role === 'bench'
+              ? await api.call('addToBench', { params: { gameId: target.id }, body: { taskId: task.id } })
+              : await api.call('addPinchHitter', { params: { gameId: target.id }, body: { taskId: task.id, required } });
       }
       const days = v.everyWeek?.weekdays ?? [];
       if (v.everyWeek && days.length > 0) {
-        const { required, today } = v.everyWeek;
+        const { required, today, role = 'lineup' } = v.everyWeek;
         const { starters } = await api.call('listStarters');
         for (const day of days) {
           const s = starters.find((x) => x.weekday === day);
@@ -736,8 +750,8 @@ export function useAddTask() {
             body: {
               name: s.name,
               lockTime: s.lockTime,
-              lineup: [...s.lineup, { taskId: task.id, position: s.lineup.length + 1, required }],
-              bench: s.bench,
+              lineup: role === 'bench' ? s.lineup : [...s.lineup, { taskId: task.id, position: s.lineup.length + 1, required }],
+              bench: role === 'bench' ? [...s.bench, { taskId: task.id, position: s.bench.length + 1 }] : s.bench,
             },
           });
         }
@@ -749,17 +763,30 @@ export function useAddTask() {
           for (const g of week.games) {
             if (!days.includes(weekday(g.scheduledDate)) || g.playedDate < today || g.status === 'final' || g.editPolicy !== 'free') continue;
             if (g.entries.some((e) => e.taskId === task.id)) continue;
-            await api.call('patchLineup', { params: { gameId: g.id }, body: { entries: [...keptEntries(g), newEntry(g, task.id, required)] } });
+            const entry = role === 'bench' ? newBenchEntry(g, task.id) : newEntry(g, task.id, required);
+            await api.call('patchLineup', { params: { gameId: g.id }, body: { entries: [...keptEntries(g), entry] } });
           }
         }
       }
-      return { task, game, days };
+      return { task, game, days, bench: v.schedule?.role === 'bench', benchEveryWeek: v.everyWeek?.role === 'bench' };
     },
-    onSuccess: ({ task, game, days }) => {
+    onSuccess: ({ task, game, days, bench, benchEveryWeek }) => {
       invalidateGameDay(qc);
       invalidate(qc, qk.tasks, qk.starters);
-      const parts = [game ? `${task.name} added to ${weekdayLong(game.playedDate)}. ${vocab.terms.threshold} is ${game.threshold}.` : `Task added: ${task.name}.`];
-      if (days.length > 0) parts.push(`It’s in your default lineup every ${everyWeekLabel(days)}.`);
+      const parts = [
+        game
+          ? bench
+            ? `${task.name} is on ${weekdayLong(game.playedDate)}’s ${vocab.term.bench.toLowerCase()}.`
+            : `${task.name} added to ${weekdayLong(game.playedDate)}. ${vocab.terms.threshold} is ${game.threshold}.`
+          : `Task added: ${task.name}.`,
+      ];
+      if (days.length > 0) {
+        parts.push(
+          benchEveryWeek
+            ? `It starts on the ${vocab.term.bench.toLowerCase()} every ${everyWeekLabel(days)}.`
+            : `It’s in your default lineup every ${everyWeekLabel(days)}.`,
+        );
+      }
       notify(parts.join(' '), 'success');
     },
     onError: (error) => {
@@ -774,6 +801,11 @@ function keptEntries(game: GameDto) {
   return game.entries
     .filter((e) => e.role === 'lineup' || e.role === 'bench')
     .map((e) => ({ taskId: e.taskId, position: e.position, required: e.required, role: e.role as 'lineup' | 'bench' }));
+}
+
+function newBenchEntry(game: GameDto, taskId: string) {
+  const seats = game.entries.filter((e) => e.role === 'bench').length;
+  return { taskId, position: seats + 1, required: false, role: 'bench' as const };
 }
 
 function newEntry(game: GameDto, taskId: string, required: boolean) {

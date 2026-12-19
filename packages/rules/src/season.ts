@@ -1,7 +1,7 @@
 // Season standings and pace toward the user's win goal (GAME_DESIGN §5).
 
 import { GAMES_PER_SEASON } from './constants';
-import type { GameResult, ResultDetail } from './enums';
+import { isNoDecisionDetail, type GameResult, type ResultDetail } from './enums';
 import { scoreline } from './score';
 
 export interface SeasonGame {
@@ -31,7 +31,7 @@ export function seasonRecord(games: readonly SeasonGame[]): SeasonRecord {
   let runDifferential = 0;
   let noDecisions = 0;
   for (const g of games) {
-    if (g.resultDetail === 'suspended') noDecisions++;
+    if (isNoDecisionDetail(g.resultDetail)) noDecisions++;
     if (g.result === null) continue;
     if (g.result === 'W') wins++;
     else losses++;

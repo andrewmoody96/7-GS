@@ -61,6 +61,16 @@ export function pinchHitThreshold(threshold: number, points: number, lineupRuns:
   return Math.min(threshold, lineupRuns) + points;
 }
 
+/**
+ * A substitution swaps one task's runs for another's, and runs to win follows the swap:
+ * it moves by the difference (in − out), so the day is exactly as hard as before. Subbing
+ * a 1-run task in for a 3-run task drops it by 2; a bigger task raises it. Never below 1.
+ * Callers refuse a swap that would take it above LIMITS.thresholdMax.
+ */
+export function substitutionThreshold(threshold: number, outPoints: number, inPoints: number): number {
+  return Math.max(1, threshold + inPoints - outPoints);
+}
+
 /** First day of next week's card opening: Friday (weekday 5). */
 export const NEXT_WEEK_OPENS_WEEKDAY = 5;
 

@@ -30,6 +30,7 @@ function toSuspensionGame(game: GameRow): SuspensionGame {
     result: game.result,
     postponed: game.postponed,
     suspended: game.suspended,
+    off: game.resultDetail === 'off',
   };
 }
 

@@ -29,6 +29,9 @@ import type {
   WeekDto,
   WeekSummaryDto,
   AchievementsDto,
+  BracketDto,
+  BracketSeriesDto,
+  BracketTeamDto,
   StandingsDto,
   StandingsRowDto,
 } from '@7gs/contracts';
@@ -51,6 +54,7 @@ import {
   nextSeasonStartFor,
   seasonScheduled,
   isGameDay,
+  isNoDecisionDetail,
   IL_MIN_DAYS,
   ilMinUntil,
   ilReturnDate,
@@ -62,6 +66,7 @@ import {
   nextGameDate,
   lineupThreshold,
   pinchHitThreshold,
+  substitutionThreshold,
   streakBonusEarned,
   plannableWeeks,
   suspensionOptions,
@@ -111,6 +116,16 @@ import {
   type StandingsGame,
   type StandingsRow,
   SERIES_PER_SEASON,
+  playoffSeeds,
+  postseasonOpponent,
+  REGULAR_GAMES,
+  REGULAR_SERIES,
+  roundOf,
+  seasonFormat,
+  seasonPlayoffs,
+  type BracketSeries,
+  type PlayoffsFrom,
+  type SeasonPlayoffs,
 } from '@7gs/rules';
 import { ApiError } from '../client';
 import type { EntryRow, GameRow, IlHoldRow, RallyRollRow, SeasonRow, SeriesRow, StarterRow, TaskRow, UserWorld } from './db';
@@ -220,7 +235,8 @@ function toSeriesGameState(world: UserWorld, g: GameRow): SeriesGameState {
     postponed: g.postponed,
       suspended: g.suspended,
     result,
-    noDecision: final && g.resultDetail === 'suspended',
+    noDecision: final && isNoDecisionDetail(g.resultDetail),
+    off: final && g.resultDetail === 'off',
     runDiff,
   };
 }
@@ -260,20 +276,44 @@ function leagueTeamsOf(userId: string): LeagueTeam[] {
   return league;
 }
 
-function ensureSeries(world: UserWorld, env: Env, seasonNumber: number, number: number, startDate: LocalDate): SeriesRow {
+function ensureSeries(
+  world: UserWorld,
+  env: Env,
+  seasonNumber: number,
+  number: number,
+  startDate: LocalDate,
+  now: Date,
+): SeriesRow {
   let series = world.series.find((s) => s.seasonNumber === seasonNumber && s.number === number);
-  if (series) return series;
-  // From the player's league, on the season's schedule, as the API does (services/league).
-  const opp = leagueTeamsOf(world.user.id)[scheduledOpponent(leagueSeedFor(world.user.id), seasonNumber, number).slot]!;
+  if (series) {
+    // 2.0: a playoff week follows the bracket until it's settled (services/calendar).
+    settleSeries(world, series, now);
+    return series;
+  }
   series = {
     id: env.ids(),
     seasonNumber,
     number,
     startDate,
-    opponent: { seed: opp.seed, name: opp.name, colors: [opp.colors[0], opp.colors[1]] },
+    opponent: { ...UNDECIDED_OPPONENT },
+    kind: 'regular',
+    opponentSlot: null,
+    yourSeed: null,
+    opponentPlayoffSeed: null,
     closedAt: null,
     ironMan: null,
   };
+  if (number > REGULAR_SERIES && isPlayoffSeason(world, seasonNumber)) {
+    // From the bracket, once last week's result is in (or To Be Determined until then).
+    applyAssignment(world, series, postseasonAssignment(world, seasonNumber, number, now));
+  } else {
+    // From the player's league, on the season's schedule, as the API does (services/league).
+    const slot = scheduledOpponent(leagueSeedFor(world.user.id), seasonNumber, number, playoffsFromOf(world)).slot;
+    const opp = leagueTeamsOf(world.user.id)[slot]!;
+    series.opponent = { seed: opp.seed, name: opp.name, colors: [opp.colors[0], opp.colors[1]] };
+    series.opponentSlot = slot;
+  }
+  series.offDay = number >= 1 ? (world.user.offDay ?? null) : null;
   world.series.push(series);
   for (let i = 0; i < SERIES_LENGTH; i++) {
     const date = addDays(startDate, i);
@@ -305,7 +345,74 @@ function ensureSeries(world: UserWorld, env: Env, seasonNumber: number, number: 
       finalEffects: null,
     });
   }
+  applyOffDay(world, series, now);
   return series;
+}
+
+// ── 2.0: the weekly off day (services/offDays) ──────────────────────────────
+
+/** Make the week's games match its off day: that game is a no-decision ('off') from the start. */
+function applyOffDay(world: UserWorld, series: SeriesRow, now: Date): void {
+  for (const game of gamesOfSeries(world, series.id)) {
+    const should = (series.offDay ?? null) !== null && game.gameNumber === series.offDay && !game.postponed && !game.suspended && game.slot === 1;
+    const off = game.resultDetail === 'off';
+    if (should && !off && game.status === 'scheduled' && game.lockedAt === null) {
+      game.entries = [];
+      game.ilHolds = [];
+      game.snapshot = { starterName: 'Off day', threshold: 1, minTasks: null, lockTime: null };
+      game.lineupBuiltAt = game.lineupBuiltAt ?? iso(now);
+      game.status = 'final';
+      game.result = null;
+      game.resultDetail = 'off';
+      game.runs = 0;
+      game.tasksDone = 0;
+      game.missedRequired = 0;
+      game.rallyDeadline = null;
+      game.finalizedAt = iso(now);
+    } else if (!should && off) {
+      game.snapshot = null;
+      game.lineupBuiltAt = null;
+      game.status = 'scheduled';
+      game.resultDetail = null;
+      game.finalizedAt = null;
+    }
+  }
+}
+
+/** Play the off day after all (services/offDays.playOffDay): an open game, empty lineup. */
+function playOffDay(world: UserWorld, game: GameRow, now: Date): void {
+  if (game.resultDetail !== 'off') return;
+  assertBeforeMidnight(world, game, now);
+  game.status = 'scheduled';
+  game.result = null;
+  game.resultDetail = null;
+  game.finalizedAt = null;
+  // Named for that weekday's default lineup, marked as the off day.
+  const starter = world.starters.find((st) => st.weekday === weekday(game.scheduledDate));
+  if (game.snapshot) {
+    game.snapshot.threshold = 1;
+    game.snapshot.starterName = `${starter?.name ?? 'Game'} (Off Day)`;
+  }
+}
+
+/** A played off day emptied while the week is still being planned is the off day again. */
+function restOffDayIfEmpty(world: UserWorld, game: GameRow, now: Date): void {
+  const series = world.series.find((s) => s.id === game.seriesId);
+  if (!series || series.offDay !== game.gameNumber || game.slot !== 1 || game.postponed || game.suspended) return;
+  if (game.status !== 'scheduled' || game.lockedAt !== null) return;
+  if (game.entries.some((e) => e.role === 'lineup')) return;
+  applyOffDay(world, series, now);
+}
+
+/** Save the standing off day and apply it to every week that hasn't begun. */
+export function setOffDay(world: UserWorld, offDay: number | null, now: Date): void {
+  world.user.offDay = offDay;
+  const today = todayOf(world, now);
+  for (const series of world.series) {
+    if (series.number < 1 || series.startDate <= today) continue;
+    series.offDay = offDay;
+    applyOffDay(world, series, now);
+  }
 }
 
 function grantMonthly(world: UserWorld, env: Env, month: string): void {
@@ -363,7 +470,7 @@ export function buildGameLineup(world: UserWorld, env: Env, game: GameRow, at: D
   placeCarryovers(world, env, at);
 }
 
-function runDay(world: UserWorld, env: Env, date: LocalDate): void {
+function runDay(world: UserWorld, env: Env, date: LocalDate, now: Date): void {
   const pos = calendarPosition(world.user, date);
   if (pos.phase === 'preseason') {
     ensureSeason(world, env, 1);
@@ -374,7 +481,7 @@ function runDay(world: UserWorld, env: Env, date: LocalDate): void {
     ensureSeason(world, env, pos.seasonNumber + 1);
     return;
   }
-  ensureSeries(world, env, pos.seasonNumber, pos.seriesNumber, pos.seriesStart);
+  ensureSeries(world, env, pos.seasonNumber, pos.seriesNumber, pos.seriesStart, now);
   grantMonthly(world, env, monthKey(date));
   const tz = world.user.timezone;
   for (const game of world.games) {
@@ -726,10 +833,11 @@ export function sync(world: UserWorld, env: Env, now: Date): void {
   const today = todayOf(world, now);
   let from = world.syncedThrough ? addDays(world.syncedThrough, 1) : world.user.startDate;
   if (diffDays(today, from) > 420) from = addDays(today, -420);
-  for (let d = from; compareDates(d, today) <= 0; d = addDays(d, 1)) runDay(world, env, d);
+  for (let d = from; compareDates(d, today) <= 0; d = addDays(d, 1)) runDay(world, env, d, now);
   if (!world.syncedThrough || compareDates(today, world.syncedThrough) > 0) world.syncedThrough = today;
   autoLock(world, now);
   finalizeDue(world, env, now);
+  settlePostseason(world, now);
   closeSeries(world, env, now);
 }
 
@@ -927,6 +1035,10 @@ export function toSeriesDto(world: UserWorld, series: SeriesRow): SeriesDto {
     losses: status.losses,
     result: status.result,
     ironMan: series.closedAt ? series.ironMan : null,
+    kind: series.kind,
+    round: series.kind === 'regular' ? null : roundOf(series.number),
+    yourSeed: series.yourSeed,
+    opponentSeed: series.opponentPlayoffSeed,
     games: games.map((g) => toGameSummary(world, g)),
   };
 }
@@ -983,14 +1095,25 @@ export function toSeasonDto(world: UserWorld, season: SeasonRow, now: Date): Sea
     ),
     currentWinStreak: currentWinStreak(results),
     longestWinStreak: longestWinStreak(results),
-    titles: status === 'offseason' || status === 'complete' ? computeStandings(world, season, now).titles : null,
+    // Titles once the regular season is over (null until then): week 9 in 2.0.
+    titles: status === 'upcoming' ? null : computeStandings(world, season, now).titles,
+    format: isPlayoffSeason(world, season.number) ? 'playoffs' : 'classic',
+    playoffs: status === 'upcoming' ? null : seasonPlayoffsDto(world, season, now),
   };
+}
+
+function seasonPlayoffsDto(world: UserWorld, season: SeasonRow, now: Date): SeasonDto['playoffs'] {
+  const p = seasonPlayoffsOf(world, season, now, false);
+  if (!p?.bracket) return null;
+  const { qualified, seed, outIn, conferenceChampion, leagueChampion } = p.bracket.player;
+  return { qualified, seed, outIn, conferenceChampion, leagueChampion };
 }
 
 // ── Standings (rules seasonStandings, as the API's services/leagueStandings) ────
 
-function computeStandings(world: UserWorld, season: SeasonRow, now: Date): SeasonStandings {
-  const games: StandingsGame[] = world.series
+/** The player's final games in a season's Head Start and 12 series, as standings count them. */
+function standingsGames(world: UserWorld, season: SeasonRow): StandingsGame[] {
+  return world.series
     .filter((s) => s.seasonNumber === season.number && s.number >= 0 && s.number <= SERIES_PER_SEASON)
     .flatMap((s) =>
       gamesOfSeries(world, s.id)
@@ -1001,13 +1124,188 @@ function computeStandings(world: UserWorld, season: SeasonRow, now: Date): Seaso
           return { seriesNumber: s.number, gameNumber: g.gameNumber, result, margin: line.us - line.them };
         }),
     );
-  // The demo settles a day once it's over: the season's days from Opening Day, and a Head
-  // Start's before it (the other teams play make-up games then).
+}
+
+/**
+ * The demo settles a day once it's over: the season's days from Opening Day, and a Head
+ * Start's before it (the other teams play make-up games then).
+ */
+function daysSettled(world: UserWorld, season: SeasonRow, now: Date): { season: number; headStart: number } {
   const today = todayOf(world, now);
   const openingDay = addDays(season.playEndDate, -(SERIES_PER_SEASON * 7 - 1));
-  const settled = Math.max(0, Math.min(SERIES_PER_SEASON * 7, diffLocalDays(today, openingDay)));
-  const headStart = Math.max(0, Math.min(diffLocalDays(openingDay, season.startDate), diffLocalDays(today, season.startDate)));
-  return seasonStandings(leagueSeedFor(world.user.id), season.number, games, settled, headStart);
+  return {
+    season: Math.max(0, Math.min(SERIES_PER_SEASON * 7, diffLocalDays(today, openingDay))),
+    headStart: Math.max(0, Math.min(diffLocalDays(openingDay, season.startDate), diffLocalDays(today, season.startDate))),
+  };
+}
+
+/** A 2.0 season's standings are its 9 regular-season weeks (services/leagueStandings). */
+function computeStandings(world: UserWorld, season: SeasonRow, now: Date): SeasonStandings {
+  const days = daysSettled(world, season, now);
+  const playoffs = isPlayoffSeason(world, season.number);
+  return seasonStandings(
+    leagueSeedFor(world.user.id),
+    season.number,
+    standingsGames(world, season),
+    playoffs ? Math.min(days.season, REGULAR_GAMES) : days.season,
+    days.headStart,
+    playoffsFromOf(world),
+  );
+}
+
+// ── 2.0 playoffs (as the API's services/playoffs) ────────────────────────────
+
+/** The demo plays 2.0 from its first season. */
+const DEMO_PLAYOFFS_FROM = { season: 1, fromSeries: 1 };
+
+function playoffsFromOf(world: UserWorld): NonNullable<PlayoffsFrom> {
+  return world.user.playoffsFrom ?? DEMO_PLAYOFFS_FROM;
+}
+
+function isPlayoffSeason(world: UserWorld, seasonNumber: number): boolean {
+  return seasonFormat(playoffsFromOf(world), seasonNumber) === 'playoffs';
+}
+
+function seasonPlayoffsOf(world: UserWorld, season: SeasonRow, now: Date, race = true): SeasonPlayoffs | null {
+  if (!isPlayoffSeason(world, season.number)) return null;
+  const days = daysSettled(world, season, now);
+  return seasonPlayoffs({
+    leagueSeed: leagueSeedFor(world.user.id),
+    seasonNumber: season.number,
+    from: playoffsFromOf(world),
+    games: standingsGames(world, season),
+    daysSettled: days.season,
+    headStartSettled: days.headStart,
+    race,
+  });
+}
+
+/** Shown for a playoff week whose opponent isn't decided yet. */
+const UNDECIDED_OPPONENT: SeriesRow['opponent'] = { name: 'To Be Determined', colors: ['#5F6F66', '#F4EFE3'], seed: 0 };
+
+interface Assignment {
+  kind: Exclude<SeriesRow['kind'], 'regular'>;
+  slot: number | null;
+  yourSeed: number | null;
+  opponentSeed: number | null;
+}
+
+function postseasonAssignment(world: UserWorld, seasonNumber: number, seriesNumber: number, now: Date): Assignment {
+  const undecided: Assignment = { kind: 'undecided', slot: null, yourSeed: null, opponentSeed: null };
+  const round = roundOf(seriesNumber);
+  const season = world.seasons.find((s) => s.number === seasonNumber);
+  if (!round || !season || !lastWeekSettled(world, seasonNumber, seriesNumber, now)) return undecided;
+  const p = seasonPlayoffsOf(world, season, now, false);
+  if (!p?.bracket) return undecided;
+  const opponent = postseasonOpponent(p.bracket, round, {
+    leagueSeed: leagueSeedFor(world.user.id),
+    seasonNumber,
+    from: playoffsFromOf(world),
+  });
+  if (!opponent) return undecided;
+  return { kind: opponent.kind, slot: opponent.slot, yourSeed: opponent.yourSeed, opponentSeed: opponent.opponentSeed };
+}
+
+/**
+ * Whether last week's result is in for good (services/playoffs lastWeekSettled): a playoff
+ * series won or an Exhibition week at once; otherwise every game final, past noon the next
+ * day, and past its Scorer's review.
+ */
+function lastWeekSettled(world: UserWorld, seasonNumber: number, seriesNumber: number, now: Date): boolean {
+  const prev = world.series.find((s) => s.seasonNumber === seasonNumber && s.number === seriesNumber - 1);
+  if (!prev) return false;
+  const games = gamesOfSeries(world, prev.id);
+  if (prev.number > REGULAR_SERIES) {
+    if (prev.kind === 'exhibition') return true;
+    if (prev.kind === 'playoff' && seriesStatus(games.map((g) => toSeriesGameState(world, g))).result === 'won') return true;
+  }
+  if (games.length < SERIES_LENGTH || games.some((g) => g.status !== 'final')) return false;
+  const open = games.filter((g) => g.result !== 'W');
+  if (open.some((g) => now.getTime() < rallyDeadline(g.playedDate, world.user.timezone).getTime())) return false;
+  return !open.some((g) => pendingReview(world, now)?.games.includes(g));
+}
+
+function applyAssignment(world: UserWorld, series: SeriesRow, a: Assignment): void {
+  const team = a.slot === null ? null : leagueTeamsOf(world.user.id)[a.slot];
+  series.kind = a.kind;
+  series.opponent = team ? { seed: team.seed, name: team.name, colors: [team.colors[0], team.colors[1]] } : { ...UNDECIDED_OPPONENT };
+  series.opponentSlot = team ? a.slot : null;
+  series.yourSeed = a.yourSeed;
+  series.opponentPlayoffSeed = a.opponentSeed;
+}
+
+/** Bring an open playoff week in line with the bracket; an Exhibition already drawn stays. */
+function settleSeries(world: UserWorld, series: SeriesRow, now: Date): void {
+  if (series.number <= REGULAR_SERIES || series.closedAt || !isPlayoffSeason(world, series.seasonNumber)) return;
+  const a = postseasonAssignment(world, series.seasonNumber, series.number, now);
+  if (a.kind === 'exhibition' && series.kind === 'exhibition') return;
+  applyAssignment(world, series, a);
+}
+
+/** Every open playoff week, in order (each one waits on the week before). */
+function settlePostseason(world: UserWorld, now: Date): void {
+  const open = world.series
+    .filter((s) => s.number > REGULAR_SERIES && !s.closedAt)
+    .sort((a, b) => a.seasonNumber - b.seasonNumber || a.number - b.number);
+  for (const s of open) settleSeries(world, s, now);
+}
+
+/** GET /seasons/:id/bracket (services/playoffs bracketView). */
+export function bracket(world: UserWorld, seasonId: string, now: Date): BracketDto {
+  const season = seasonById(world, seasonId);
+  const p = seasonPlayoffsOf(world, season, now, false) ?? fail(404, 'NOT_FOUND', 'Bracket not found.');
+  const league = leagueTeamsOf(world.user.id);
+  const records = new Map(p.standings.league.map((r) => [r.team, r]));
+  const team = (slot: number, seed: number): BracketTeamDto => {
+    const record = records.get(slot);
+    const row = league[slot];
+    return {
+      you: slot === YOU,
+      name: slot === YOU ? world.user.displayName : (row?.name ?? 'Opponent'),
+      colors: slot === YOU || !row ? null : [row.colors[0], row.colors[1]],
+      seed,
+      wins: record?.wins ?? 0,
+      losses: record?.losses ?? 0,
+    };
+  };
+  const seriesDto = (x: BracketSeries): BracketSeriesDto => ({
+    round: x.round,
+    conference: x.conference,
+    high: team(x.high.team, x.high.seed),
+    low: team(x.low.team, x.low.seed),
+    highWins: x.highWins,
+    lowWins: x.lowWins,
+    played: x.played,
+    winner: x.winner === null ? null : x.winner === x.high.team ? 'high' : 'low',
+    yours: x.yours,
+  });
+  const b = p.bracket;
+  const seeds = b?.seeds ?? playoffSeeds(p.standings);
+  const myConference = p.standings.alignment.conferenceOf(YOU);
+  const mine = b?.player;
+  return {
+    seasonId: season.id,
+    seasonNumber: season.number,
+    startsOn: addDays(season.playEndDate, -(SERIES_PER_SEASON * 7 - 1) + REGULAR_GAMES),
+    status: !b ? 'regularSeason' : b.leagueFinal?.winner != null ? 'complete' : 'playoffs',
+    conferences: ([0, 1] as const).map((c) => ({
+      name: CONFERENCE_NAMES[c]!,
+      abbreviation: CONFERENCE_ABBREVIATIONS[c]!,
+      yours: c === myConference,
+      seeds: seeds[c].map((s) => team(s.team, s.seed)),
+    })),
+    semifinals: b ? b.semifinals.map(seriesDto) : [],
+    conferenceFinals: b ? b.conferenceFinals.map((x) => (x ? seriesDto(x) : null)) : [null, null],
+    leagueFinal: b?.leagueFinal ? seriesDto(b.leagueFinal) : null,
+    player: {
+      qualified: mine?.qualified ?? false,
+      seed: mine?.seed ?? null,
+      outIn: mine?.outIn ?? null,
+      conferenceChampion: mine?.conferenceChampion ?? false,
+      leagueChampion: mine?.leagueChampion ?? false,
+      alive: mine ? mine.qualified && mine.outIn === null : records.get(YOU)?.mark !== 'e',
+    },
+  };
 }
 
 export function standings(world: UserWorld, seasonId: string, now: Date): StandingsDto {
@@ -1030,6 +1328,7 @@ export function standings(world: UserWorld, seasonId: string, now: Date): Standi
       conferenceWins: r.conferenceWins,
       conferenceLosses: r.conferenceLosses,
       runDiff: r.runDiff,
+      mark: r.mark,
     };
   };
   const myConference = s.alignment.conferenceOf(YOU);
@@ -1038,6 +1337,7 @@ export function standings(world: UserWorld, seasonId: string, now: Date): Standi
     seasonId: season.id,
     seasonNumber: season.number,
     complete: s.complete,
+    format: isPlayoffSeason(world, season.number) ? 'playoffs' : 'classic',
     titles: s.titles,
     conferences: [0, 1].map((lg) => ({
       name: CONFERENCE_NAMES[lg]!,
@@ -1097,6 +1397,9 @@ export function career(world: UserWorld, now: Date): CareerDto {
     divisionTitles: rows.filter((r) => r.titles?.division).length,
     conferenceTitles: rows.filter((r) => r.titles?.conference).length,
     leagueTitles: rows.filter((r) => r.titles?.league).length,
+    playoffTrips: rows.filter((r) => r.playoffs?.qualified).length,
+    conferenceChamps: rows.filter((r) => r.playoffs?.conferenceChampion).length,
+    leagueChamps: rows.filter((r) => r.playoffs?.leagueChampion).length,
     bestSeason: best ? { number: best.number, wins: best.wins, losses: best.losses, winPct: best.winPct } : null,
   };
 }
@@ -1125,6 +1428,7 @@ export function achievements(world: UserWorld, now: Date): AchievementsDto {
           playedDate: g.playedDate,
           slot: g.slot,
           result: g.result === 'W' || g.result === 'L' ? g.result : null,
+          off: g.resultDetail === 'off',
           rally: g.resultDetail === 'rally',
           tasksDone: g.tasksDone,
           allDone: lineup.length > 0 && lineup.every((e) => e.completedClientAt !== null),
@@ -1137,16 +1441,34 @@ export function achievements(world: UserWorld, now: Date): AchievementsDto {
         if (s.number === HEAD_START_SERIES) return [];
         const dto = toSeriesDto(world, s);
         const ironMan = s.closedAt !== null ? s.ironMan === true : null;
-        return dto.result === null && ironMan === null ? [] : [{ id: s.id, startDate: s.startDate, result: dto.result, wins: dto.wins, ironMan }];
+        return dto.result === null && ironMan === null
+          ? []
+          : [{ id: s.id, startDate: s.startDate, result: dto.result, wins: dto.wins, ironMan, playoff: s.kind === 'playoff' }];
       }),
-      seasons: seasons.map((s) => ({
-        wins: s.wins,
-        losses: s.losses,
-        winGoal: s.winGoal,
-        finished: s.status === 'offseason' || s.status === 'complete',
-        seriesWon: s.seriesWon,
-        seriesLost: s.seriesLost,
-      })),
+      seasons: seasons.map((s) => {
+        const row = seasonById(world, s.id);
+        const p = s.status === 'upcoming' ? null : seasonPlayoffsOf(world, row, now);
+        const player = p?.bracket?.player;
+        return {
+          wins: s.wins,
+          losses: s.losses,
+          winGoal: s.winGoal,
+          finished: s.status === 'offseason' || s.status === 'complete',
+          seriesWon: s.seriesWon,
+          seriesLost: s.seriesLost,
+          titles: s.titles ? { division: s.titles.division, topSeed: s.titles.conference, bestRecord: s.titles.league } : null,
+          playoffs: p
+            ? {
+                inHunt: p.inHunt ?? false,
+                qualified: player?.qualified ?? false,
+                conferenceChampion: player?.conferenceChampion ?? false,
+                leagueChampion: player?.leagueChampion ?? false,
+                playoffWins: p.playoffWins,
+                afterOut: p.afterOut,
+              }
+            : null,
+        };
+      }),
     }),
   };
 }
@@ -1182,6 +1504,7 @@ export function toMeDto(world: UserWorld, now: Date): MeDto {
     headStartFrom: headStartFrom(user),
     seasonStarts: user.seasonStarts ?? [],
     defaultLockTime: user.defaultLockTime,
+    offDay: user.offDay ?? null,
     theme: user.theme ?? 'baseball',
     today,
     position: calendarPosition(user, today),
@@ -1278,6 +1601,8 @@ export function submitReview(world: UserWorld, env: Env, body: ReviewRequestDto,
     }
     game.reviewedAt = iso(now);
   }
+  // A W won back can settle next week's opponent (To Be Determined until then).
+  settlePostseason(world, now);
   return toTodayDto(world, now);
 }
 
@@ -1410,6 +1735,7 @@ export function patchLineup(world: UserWorld, env: Env, gameId: string, patch: L
     // Runs to win follows the new lineup (rules.lineupThreshold).
     game.snapshot.threshold = plannedThreshold(game);
     game.snapshot.minTasks = null;
+    restOffDayIfEmpty(world, game, now);
   }
   return toGameDto(world, game, now);
 }
@@ -1445,15 +1771,23 @@ export function substitute(world: UserWorld, gameId: string, outEntryId: string,
   const game = findGame(world, gameId);
   assertNotFinal(game);
   assertBeforeMidnight(world, game, now);
-  if (!game.lockedAt) {
-    fail(409, 'NOT_ELIGIBLE', 'Before first pitch, edit the lineup instead.', 'NOT_LOCKED');
+  // Subs open with the week's first pitch, not just today's: the lineup can't shrink then.
+  if (!isWeekLocked(world, game, now)) {
+    fail(409, 'NOT_ELIGIBLE', 'The week hasn’t started yet, so edit the lineup instead.', 'NOT_LOCKED');
   }
+  const snapshot = game.snapshot ?? fail(409, 'NOT_ELIGIBLE', 'Open the week’s lineup card first.', 'NOT_BUILT');
   const out = findEntry(game, outEntryId);
   const sub = findEntry(game, inEntryId);
   if (out.role !== 'lineup') fail(409, 'NOT_ELIGIBLE', 'That task isn’t in the lineup.', 'NOT_IN_LINEUP');
   if (out.required) fail(409, 'NOT_ELIGIBLE', 'Must-hits can’t be subbed out.', 'REQUIRED');
   if (out.completedClientAt) fail(409, 'NOT_ELIGIBLE', 'That task already scored.', 'COMPLETED');
   if (sub.role !== 'bench') fail(409, 'NOT_ELIGIBLE', 'Only bench tasks can come in.', 'NOT_ON_BENCH');
+  // Runs to win follows the swap, so the day is exactly as hard as before.
+  const threshold = substitutionThreshold(snapshot.threshold, out.points, sub.points);
+  if (threshold > LIMITS.thresholdMax) {
+    fail(409, 'NOT_ELIGIBLE', `Runs to win can’t go above ${LIMITS.thresholdMax}.`, 'THRESHOLD_MAX');
+  }
+  snapshot.threshold = threshold;
   sub.role = 'lineup';
   sub.required = false;
   sub.position = out.position;
@@ -1472,6 +1806,7 @@ function toRainoutGame(g: GameRow): RainoutGame {
     postponed: g.postponed,
     status: g.status,
     lockedAt: g.lockedAt,
+    off: g.resultDetail === 'off',
   };
 }
 
@@ -1535,6 +1870,7 @@ function toSuspensionGame(g: GameRow): SuspensionGame {
     result: g.result,
     postponed: g.postponed,
     suspended: g.suspended,
+    off: g.resultDetail === 'off',
   };
 }
 
@@ -1622,6 +1958,11 @@ export function suspendGame(world: UserWorld, env: Env, gameId: string, resumeDa
 /** POST /games/:id/pinch-hitters: a new must-hit (or a promoted bench task) until the game is final. */
 export function pinchHitter(world: UserWorld, env: Env, gameId: string, taskId: string, now: Date, required = true): GameDto {
   const game = findGame(world, gameId);
+  // Adding to the off day plays it after all: everything added there is a must-hit.
+  if (game.resultDetail === 'off') {
+    playOffDay(world, game, now);
+    required = true;
+  }
   assertNotFinal(game);
   assertBeforeMidnight(world, game, now);
   if (!game.lineupBuiltAt || !game.snapshot) {
@@ -1680,7 +2021,7 @@ export function getWeek(world: UserWorld, env: Env, startDate: LocalDate, now: D
   }
   const position = weekPosition(world.user, startDate) ?? fail(404, 'NOT_FOUND', 'That week has no games.');
   ensureSeason(world, env, position.seasonNumber);
-  const series = ensureSeries(world, env, position.seasonNumber, position.seriesNumber, position.seriesStart);
+  const series = ensureSeries(world, env, position.seasonNumber, position.seriesNumber, position.seriesStart, now);
   for (const game of gamesOfSeries(world, series.id)) {
     if (!game.lineupBuiltAt && game.status !== 'final') buildGameLineup(world, env, game, now);
   }
@@ -1981,7 +2322,7 @@ export function startHeadStart(world: UserWorld, env: Env, now: Date): MeDto {
   const season = ensureSeason(world, env, 1);
   season.startDate = seasonWindow(world.user, 1).start;
   // Today is now a game day: build its game.
-  runDay(world, env, today);
+  runDay(world, env, today, now);
   return toMeDto(world, now);
 }
 
@@ -2006,7 +2347,7 @@ export function startNextSeason(world: UserWorld, env: Env, headStart: boolean, 
   season.playEndDate = w.playEnd;
   season.offseasonEndDate = w.offseasonEnd;
   // Today may now be a game day (a Head Start, or a Monday): build its game.
-  runDay(world, env, today);
+  runDay(world, env, today, now);
   return toMeDto(world, now);
 }
 

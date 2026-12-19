@@ -21,17 +21,18 @@ import {
 } from '../app/queries';
 import { Bench, SubsLog } from '../components/Bench';
 import { Chyron } from '../components/Chyron';
-import { IconCap, IconChevronRight, IconEdit, IconLock, IconPause, IconPlus, IconRain, IconStar } from '../components/icons';
+import { IconCap, IconChevronRight, IconTrophy, IconEdit, IconLock, IconPause, IconPlus, IconRain, IconStar } from '../components/icons';
 import { Jumbotron } from '../components/Jumbotron';
 import { Lineup } from '../components/Lineup';
 import { LineupEditor, type EditorState } from '../components/LineupEditor';
+import { HelpButton } from '../components/Help';
 import { PinchHitSheet } from '../components/PinchHitSheet';
-import { PlayoffsBanner } from '../components/PlayoffsBanner';
 import { RainoutSheet } from '../components/RainoutSheet';
 import { RallySheet } from '../components/RallySheet';
 import { Scoreboard, type BoardStatus } from '../components/Scoreboard';
 import { Sheet } from '../components/Sheet';
 import { SuspendSheet } from '../components/SuspendSheet';
+import { FitLine } from '../components/FitLine';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { Tile } from '../components/Tile';
 import { formatDateLong, formatDeadline, formatTime, formatTimeOfDay, gameScore, weekdayLong, weekdayShort } from '../lib/format';
@@ -40,6 +41,7 @@ import {
   gamesOn,
   isLocked,
   isNoDecision,
+  isOffDay,
   lineScore,
   pinchHitRaise,
   projectionText,
@@ -47,6 +49,7 @@ import {
   statusOfSeries,
 } from '../lib/game';
 import { buzz } from '../lib/motion';
+import { isPostseason, isUndecided, seedsLine, weekName } from '../lib/playoffs';
 import { vocab } from '../vocab';
 import { IlHolds } from '../components/IlHolds';
 
@@ -67,13 +70,14 @@ export function TodayScreen() {
 
   const games = data.games;
   const game = games.find((g) => g.id === selectedId) ?? games[0];
+  const off = games.length === 1 && game !== undefined && isOffDay(game) ? game : null;
 
   // The banner, headline and last night sit with the scoreboard: above the lineup on a
   // phone, beside it on a wide screen.
   const top = (
     <>
-      <PlayoffsBanner />
       <TodayChyron data={data} />
+      <PostseasonLine series={data.series} />
       <LastNight series={data.series} date={data.date} timeZone={timeZone} />
       {games.length > 1 ? (
         <div className="dh-tabs" role="tablist" aria-label={vocab.term.doubleheader}>
@@ -106,9 +110,14 @@ export function TodayScreen() {
   );
 
   return (
-    <div className={`screen screen--today${game ? ' screen--wide' : ''}`}>
+    <div className={`screen screen--today${game && !off ? ' screen--wide' : ''}`}>
       <h1 className="sr-only">{vocab.tabs.today}</h1>
-      {game ? (
+      {off ? (
+        <>
+          {top}
+          <OffDayCard game={off} series={data.series} today={data.date} />
+        </>
+      ) : game ? (
         <GameCard
           key={game.id}
           game={game}
@@ -133,7 +142,9 @@ function TodayChyron({ data }: { data: TodayDto }) {
   const status = statusOfSeries(data.series);
   const first = data.games[0];
   const tail =
-    data.games.length > 1
+    first && isOffDay(first)
+      ? vocab.terms.offDay
+      : data.games.length > 1
       ? vocab.chyron.doubleheaderToday
       : first
         ? vocab.chyron.tonight(first.gameNumber)
@@ -147,21 +158,90 @@ function TodayChyron({ data }: { data: TodayDto }) {
   );
 }
 
+/** Weeks 10–12 of a 2.0 season: the round and seeds, opening the bracket. */
+function PostseasonLine({ series }: { series: SeriesDto | null }) {
+  if (!series || !isPostseason(series)) return null;
+  // Until last week's result is in for good (noon at the latest), the round isn't known either.
+  const undecided = isUndecided(series);
+  const detail = undecided ? 'To Be Determined' : seedsLine(series);
+  return (
+    <Link to="/team/playoffs" className={`postline postline--${series.kind}`}>
+      <IconTrophy aria-hidden="true" />
+      <span className="postline__title">{undecided ? 'Next opponent' : weekName(series)}</span>
+      {detail ? <span className="postline__seeds">{detail}</span> : null}
+      <span className="postline__go">
+        Bracket <IconChevronRight width={16} height={16} aria-hidden="true" />
+      </span>
+    </Link>
+  );
+}
+
+/** Today is the week's off day: no lineup, so just what's next. */
+function OffDayCard({ game, series, today }: { game: GameDto; series: SeriesDto | null; today: LocalDate }) {
+  const [adding, setAdding] = useState(false);
+  const next = series?.games
+    .filter((g) => g.playedDate > today && !isOffDay(g))
+    .sort((a, b) => (a.playedDate === b.playedDate ? a.slot - b.slot : a.playedDate < b.playedDate ? -1 : 1))[0];
+  const when = next ? (next.playedDate === addDays(today, 1) ? 'Tomorrow' : weekdayLong(next.playedDate)) : null;
+  return (
+    <section className="offday" aria-labelledby="offday-title">
+      <p className="offday__kicker">
+        {vocab.gameLabel(game.gameNumber)} · {formatDateLong(game.playedDate)}
+      </p>
+      <h2 id="offday-title" className="offday__title">
+        {vocab.terms.offDay}
+      </h2>
+      <p className="offday__line">{vocab.rest.todayLine}</p>
+      <p className="offday__next">
+        {next && when ? (
+          <>
+            <span className="offday__nextlabel">{when}</span> {vocab.gameLabel(next.gameNumber)} · {next.starterName}
+          </>
+        ) : (
+          vocab.chyron.seriesStarts
+        )}
+      </p>
+      <p className="fine">{vocab.rest.blurb}</p>
+      <button type="button" className="btn btn--small offday__play" onClick={() => setAdding(true)}>
+        <IconPlus width={16} height={16} /> {vocab.rest.playAction}
+      </button>
+      <PinchHitSheet game={game} open={adding} onClose={() => setAdding(false)} />
+    </section>
+  );
+}
+
 // ── Last night ───────────────────────────────────────────────────────────────
 
 function LastNight({ series, date, timeZone }: { series: SeriesDto | null; date: string; timeZone: string }) {
-  const finals = gamesOn(series, addDays(date, -1)).filter((g) => g.status === 'final');
+  const finals = gamesOn(series, addDays(date, -1)).filter((g) => g.status === 'final' && !isOffDay(g));
   if (finals.length === 0) return null;
   return (
     <section className="lastnight" aria-label="Last night">
       {finals.map((g) => (
-        <LastNightGame key={g.id} game={g} opponent={series?.opponent.name ?? vocab.term.opponent} timeZone={timeZone} />
+        <LastNightGame
+          key={g.id}
+          game={g}
+          named={finals.length > 1}
+          opponent={series?.opponent.name ?? vocab.term.opponent}
+          timeZone={timeZone}
+        />
       ))}
     </section>
   );
 }
 
-function LastNightGame({ game, opponent, timeZone }: { game: GameSummaryDto; opponent: string; timeZone: string }) {
+function LastNightGame({
+  game,
+  named,
+  opponent,
+  timeZone,
+}: {
+  game: GameSummaryDto;
+  /** A doubleheader: say which game. */
+  named: boolean;
+  opponent: string;
+  timeZone: string;
+}) {
   const win = game.result === 'W';
   const nd = isNoDecision(game);
   const maybeRally = game.result === 'L' && game.missedRequired <= 1;
@@ -185,35 +265,60 @@ function LastNightGame({ game, opponent, timeZone }: { game: GameSummaryDto; opp
   const rally = game.resultDetail === 'rally';
   const eligible = quote.data?.eligible === true;
   const canSuspend = suspension.data?.ok === true;
+  const score = nd ? null : gameScore(game);
+  // The stamp already says W or L; the kicker adds only what it can't (a Rally W, no decision).
+  const detail = nd ? vocab.terms.noDecision : rally ? vocab.resultDetail.rally : null;
+  const kicker = ['Last night', named ? vocab.gameLabel(game.gameNumber) : null, detail].filter((x): x is string => !!x);
+  const until = (deadline: string | null | undefined) =>
+    deadline ? <span className="recap__until">until {formatDeadline(deadline, timeZone)}</span> : null;
   return (
     <div className={`recap recap--${win ? 'win' : nd ? 'nd' : 'loss'}`}>
-      <div className="recap__stamp" aria-hidden="true">
-        {nd ? vocab.terms.noDecisionShort : game.result}
+      {/* One line: result stamp, who and how, the score, Replay. */}
+      <div className="recap__main">
+        <div className="recap__stamp" aria-hidden="true">
+          <span className="recap__result">{nd ? vocab.terms.noDecisionShort : game.result}</span>
+        </div>
+        <div className="recap__body">
+          <p className="recap__kicker">{kicker.join(' · ')}</p>
+          <p className="recap__line">
+            <span className="sr-only">
+              {vocab.term.final}: {win ? 'Win' : nd ? vocab.terms.noDecision : 'Loss'}, {score ?? ''} against{' '}
+            </span>
+            <FitLine max={17} min={13}>
+              {opponent}
+            </FitLine>
+          </p>
+        </div>
+        {score ? (
+          <p className="recap__score" aria-hidden="true">
+            {score}
+          </p>
+        ) : null}
+        {win ? (
+          <button type="button" className="btn btn--quiet btn--small recap__replay" onClick={() => setCelebrate(true)}>
+            Replay
+          </button>
+        ) : null}
       </div>
-      <div className="recap__body">
-        <p className="recap__kicker">
-          Last night · {vocab.term.final} · {vocab.gameLabel(game.gameNumber)}
-        </p>
-        <p className="recap__line">
-          <span className="sr-only">{win ? 'Win' : nd ? vocab.terms.noDecision : 'Loss'}, </span>
-          {nd ? vocab.terms.noDecision : gameScore(game)} vs {opponent}
-        </p>
-        <p className="recap__detail">{game.resultDetail ? vocab.resultDetail[game.resultDetail] : ''}</p>
-      </div>
-      {canSuspend ? (
-        <button type="button" className="btn btn--quiet btn--small recap__cta" onClick={() => setSuspendOpen(true)}>
-          <IconPause width={16} height={16} /> {vocab.suspension.action}
-        </button>
-      ) : null}
-      {eligible ? (
-        <button type="button" className="btn btn--gold recap__cta recap__cta--wide" onClick={() => setRallyOpen(true)}>
-          <IconCap /> {vocab.term.comebackToken}
-          {quote.data?.deadline ? <span className="recap__until">until {formatDeadline(quote.data.deadline, timeZone)}</span> : null}
-        </button>
-      ) : win ? (
-        <button type="button" className="btn btn--quiet btn--small recap__cta" onClick={() => setCelebrate(true)}>
-          Replay
-        </button>
+      {eligible || canSuspend ? (
+        <div className="recap__actions">
+          {eligible ? (
+            <button type="button" className="btn btn--gold recap__cta" onClick={() => setRallyOpen(true)}>
+              <span className="recap__label">
+                <IconCap /> {vocab.term.comebackToken}
+              </span>
+              {until(quote.data?.deadline)}
+            </button>
+          ) : null}
+          {canSuspend ? (
+            <button type="button" className="btn recap__cta" onClick={() => setSuspendOpen(true)}>
+              <span className="recap__label">
+                <IconPause width={16} height={16} /> {vocab.suspension.action}
+              </span>
+              {until(suspension.data?.deadline)}
+            </button>
+          ) : null}
+        </div>
       ) : null}
       <RallySheet game={game} open={rallyOpen} onClose={() => setRallyOpen(false)} timeZone={timeZone} />
       {canSuspend ? <SuspendSheet game={game} open={suspendOpen} onClose={() => setSuspendOpen(false)} timeZone={timeZone} /> : null}
@@ -304,8 +409,17 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
     <div className="split split--today">
       <div className="split__b">
         {top}
-        <Scoreboard game={game} opponent={series?.opponent ?? null} teamName={teamName} status={status} ev={ev} note={note} />
-        <Projection ev={ev} game={game} />
+        <Scoreboard
+          game={game}
+          opponent={series?.opponent ?? null}
+          teamName={teamName}
+          status={status}
+          ev={ev}
+          note={note}
+          seeds={series?.kind === 'playoff' && series.yourSeed !== null && series.opponentSeed !== null ? { you: series.yourSeed, opponent: series.opponentSeed } : null}
+          projection={<ProjectionLine ev={ev} game={game} />}
+        />
+        {isNoDecision(game) ? <p className="projection projection--nd">{vocab.suspension.noDecisionBlurb}</p> : null}
       </div>
       <article
         className="game split__a"
@@ -317,11 +431,20 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
           <section className="callout callout--pregame" aria-label={vocab.lock.pregame}>
             <p className="callout__title">
               <span className="tag tag--pregame">{vocab.lock.pregame}</span>
-              {game.lockTime ? vocab.lock.firstPitchAt(formatTimeOfDay(game.lockTime)) : vocab.lock.firstPitchOnCheckoff}
-            </p>
-            <p className="callout__hint">
-              {additionsOnly ? 'The week has started: you can add tasks, not remove them. ' : ''}
-              {vocab.lock.firstCheckoffLocks}
+              <span className="callout__text">
+                {(game.lockTime ? vocab.lock.firstPitchAt(formatTimeOfDay(game.lockTime)) : vocab.lock.firstPitchOnCheckoff).replace(/-/g, '\u2011')}
+              </span>
+              <HelpButton title={vocab.lock.pregame}>
+                <p>{vocab.lock.firstCheckoffLocks}</p>
+                {game.lockTime ? <p>It also locks by itself at {formatTimeOfDay(game.lockTime)}.</p> : null}
+                <p>
+                  Until then, today’s lineup is still yours to change
+                  {additionsOnly ? ', within the week’s rule: the week has started, so you can add tasks, not remove them.' : '.'}
+                </p>
+                <p>
+                  <strong>{vocab.lock.lockNow}</strong> locks it now. Once it’s locked, {vocab.term.bench.toLowerCase()} tasks can sub in.
+                </p>
+              </HelpButton>
             </p>
             <div className="callout__actions">
               {game.editPolicy === 'free' ? (
@@ -341,26 +464,31 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
           </section>
         ) : null}
 
-        {!final && locked ? (
-          <p className="lockbar">
-            <IconLock width={18} height={18} />
-            <span>
-              {vocab.lock.locked} · {vocab.term.lockedAt}{' '}
-              {game.lockedAt ? formatTime(game.lockedAt, timeZone) : game.lockTime ? formatTimeOfDay(game.lockTime) : ''}
-            </span>
-          </p>
-        ) : null}
-
-        {!final && !editing ? (
-          <div className="gameactions">
-            {additionsOnly ? (
-              <button type="button" className="btn" onClick={() => setPinchOpen(true)}>
-                <IconPlus width={18} height={18} /> {vocab.pinchHit.action}
-              </button>
+        {/* The lock line and the day's actions share one row, to keep the lineup in view. */}
+        {!final && (locked || !editing) ? (
+          <div className="gamebar">
+            {locked ? (
+              <p className="lockbar">
+                <IconLock width={16} height={16} aria-hidden="true" />
+                <span className="lockbar__text">
+                  <span className="sr-only">{vocab.lock.locked} · </span>
+                  {vocab.term.lockedAt}{' '}
+                  {game.lockedAt ? formatTime(game.lockedAt, timeZone) : game.lockTime ? formatTimeOfDay(game.lockTime) : ''}
+                </span>
+              </p>
             ) : null}
-            <button type="button" className="btn btn--quiet" onClick={() => setSuspendOpen(true)}>
-              <IconPause width={18} height={18} /> {vocab.suspension.action}
-            </button>
+            {!editing ? (
+              <>
+                {additionsOnly ? (
+                  <button type="button" className="btn btn--small" onClick={() => setPinchOpen(true)} aria-label={vocab.pinchHit.action}>
+                    <IconPlus width={16} height={16} aria-hidden="true" /> Add
+                  </button>
+                ) : null}
+                <button type="button" className="btn btn--quiet btn--small" onClick={() => setSuspendOpen(true)} aria-label={vocab.suspension.action}>
+                  <IconPause width={16} height={16} aria-hidden="true" /> Suspend
+                </button>
+              </>
+            ) : null}
           </div>
         ) : null}
 
@@ -377,8 +505,19 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
             <header className="card__head">
               <h2 id={`lineup-${game.id}`} className="card__title">
                 {vocab.terms.lineup}
+                <HelpButton title={`The ${vocab.terms.lineup.toLowerCase()}`}>
+                  <p>
+                    Today’s tasks. Check one off to score its {vocab.term.points.toLowerCase()}. You win the day when you reach{' '}
+                    <strong>{vocab.terms.threshold.toLowerCase()}</strong> and finish every{' '}
+                    <strong>{vocab.term.required.toLowerCase()}</strong>. The day ends at midnight.
+                  </p>
+                  <p>
+                    {vocab.terms.threshold} is every {vocab.term.required.toLowerCase()}’s {vocab.term.points.toLowerCase()} plus half of
+                    everything else, rounded up. You never have to do it all.
+                  </p>
+                </HelpButton>
               </h2>
-              <p className="card__sub">{final ? vocab.term.final : vocab.flavor.lineupOrder}</p>
+              {final ? <p className="card__sub">{vocab.term.final}</p> : null}
               {raise > 0 ? (
                 <p className="raiseline">
                   <IconStar width={14} height={14} />
@@ -426,23 +565,17 @@ function GameCard({ game, series, teamName, timeZone, doubleheader, top }: GameC
   );
 }
 
-function Projection({ ev, game }: { ev: GameEvaluation; game: GameDto }) {
-  if (isNoDecision(game)) {
-    return <p className="projection projection--nd">{vocab.suspension.noDecisionBlurb}</p>;
-  }
+/** The scoreboard's bottom row: what it takes to win, or how it was won. */
+function ProjectionLine({ ev, game }: { ev: GameEvaluation; game: GameDto }) {
+  if (isNoDecision(game)) return null;
   if (game.status === 'final') {
-    const detail = game.resultDetail ? vocab.resultDetail[game.resultDetail] : '';
-    return (
-      <p className={`projection projection--${game.result === 'W' ? 'win' : 'loss'}`}>
-        {vocab.term.final}: {game.result} {gameScore(game)}
-        {detail ? ` · ${detail}` : ''}
-      </p>
-    );
+    return game.resultDetail ? <p className="board__proj">{vocab.resultDetail[game.resultDetail]}</p> : null;
   }
   return (
-    <p className={`projection projection--${ev.result === 'W' ? 'win' : 'need'}`} aria-live="polite">
-      <span className="projection__label">{ev.result === 'W' ? vocab.jumbotron.inHand : 'Projected'}</span>
-      <span className="projection__text">{projectionText(ev, vocab)}</span>
+    <p className={`board__proj board__proj--${ev.result === 'W' ? 'win' : 'need'}`} aria-live="polite">
+      <span className="sr-only">Projected: </span>
+      {/* A non-breaking hyphen: "must-hits" never splits across the two lines. */}
+      {(ev.result === 'W' ? `${vocab.jumbotron.inHand} · ${vocab.jumbotron.finalAtMidnight}` : projectionText(ev, vocab)).replace(/-/g, '\u2011')}
     </p>
   );
 }
@@ -503,7 +636,6 @@ function SpringTraining({ position }: { position: Extract<CalendarPosition, { ph
   return (
     <div className="screen screen--offday">
       <h1 className="sr-only">{vocab.tabs.today}</h1>
-      <PlayoffsBanner />
       <section className="board board--offday" aria-label={vocab.emptyStates.preseasonTitle}>
         <p className="board__eyebrow">{vocab.emptyStates.preseasonTitle}</p>
         <p className="board__big">Opening Day</p>
@@ -646,7 +778,6 @@ function ReviewWeek({ position, today }: { position: Offseason; today: LocalDate
   return (
     <div className="screen screen--offday">
       <h1 className="sr-only">{vocab.tabs.today}</h1>
-      <PlayoffsBanner />
       <section className="board board--offday" aria-label={position.reviewWeek ? vocab.emptyStates.offseasonTitle : 'Offseason'}>
         <p className="board__eyebrow">{position.reviewWeek ? vocab.emptyStates.offseasonTitle : 'Offseason'}</p>
         <p className="board__big">

@@ -5,10 +5,11 @@ import { gamesOn } from '../lib/game';
 import { vocab } from '../vocab';
 import { IconArrowRight } from './icons';
 
-export type StripState = 'win' | 'loss' | 'nd' | 'live' | 'today' | 'pending' | 'upcoming' | 'ppd' | 'susp';
+export type StripState = 'win' | 'loss' | 'nd' | 'off' | 'live' | 'today' | 'pending' | 'upcoming' | 'ppd' | 'susp';
 
 /** The visual state of one game in the strip, as of `today`. */
 export function stripState(game: GameSummaryDto, today: LocalDate): StripState {
+  if (game.resultDetail === 'off') return 'off';
   if (game.status === 'final') return game.result === 'W' ? 'win' : game.result === 'L' ? 'loss' : 'nd';
   const cmp = compareDates(game.playedDate, today);
   if (cmp === 0) return game.status === 'live' ? 'live' : 'today';
@@ -33,6 +34,8 @@ export function stripText(game: GameSummaryDto, state: StripState, form: 'short'
     }
     case 'nd':
       return form === 'short' ? vocab.terms.noDecisionShort : `${vocab.terms.noDecision} (${vocab.terms.suspended.toLowerCase()})`;
+    case 'off':
+      return form === 'short' ? vocab.terms.offDayShort : `${vocab.terms.offDay} (${vocab.terms.noDecision.toLowerCase()})`;
     case 'susp':
       return form === 'short'
         ? vocab.suspension.movedTo(weekdayShort(game.playedDate))
@@ -82,6 +85,11 @@ function Cell({ game, state, onSelect }: CellProps) {
           <span className="cell__big">{vocab.terms.noDecisionShort}</span>
           <span className="cell__small">Susp</span>
         </>
+      ) : state === 'off' ? (
+        <>
+          <span className="cell__big">{vocab.terms.offDayShort}</span>
+          <span className="cell__small">G{game.gameNumber}</span>
+        </>
       ) : state === 'ppd' || state === 'susp' ? (
         <>
           <span className="cell__ppd">{state === 'ppd' ? vocab.terms.postponedShort : 'SUSP'}</span>
@@ -118,7 +126,7 @@ interface SeriesStripProps {
 
 /**
  * Monday–Sunday. Rained-out games show PPD on their day and play as a doubleheader later;
- * suspended games show SUSP and resume later; a no-decision shows ND.
+ * suspended games show SUSP and resume later; a no-decision shows ND; the off day shows OFF.
  */
 export function SeriesStrip({ series, today, onSelect }: SeriesStripProps) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(series.startDate, i));

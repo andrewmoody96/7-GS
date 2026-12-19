@@ -7,6 +7,7 @@ import {
   calendarPosition,
   compareDates,
   isGameDay,
+  REGULAR_SERIES,
   seasonScheduled,
   seasonWindow,
   SERIES_LENGTH,
@@ -15,9 +16,18 @@ import {
 } from '@7gs/rules';
 import { and, asc, eq, ne } from 'drizzle-orm';
 import { ensureLeague, opponentFor } from './league';
+import {
+  assignmentColumns,
+  isPlayoffSeason,
+  playoffsFromOf,
+  postseasonAssignment,
+  redrawConvertedSeries,
+  settlePostseasonSeries,
+} from './playoffs';
 import type { Db } from '../db/client';
 import { games, seasons, series, type GameRow, type SeasonRow, type SeriesRow, type UserRow } from '../db/schema';
 import { uuidv7 } from '../ids';
+import { applyOffDay, offDayForSeries } from './offDays';
 
 const STATUS_RANK: Record<SeasonStatus, number> = { upcoming: 0, active: 1, offseason: 2, complete: 3 };
 
@@ -112,23 +122,26 @@ export async function ensureSeries(
   startDate: LocalDate,
   now: Date,
 ): Promise<SeriesRow> {
+  const playoffWeek = number > REGULAR_SERIES && isPlayoffSeason(user, season.number);
   const existing = await findSeriesByStart(tx, user.id, startDate);
-  if (existing) return existing;
-  // From the player's league, on the season's schedule (services/league).
-  const opponent = opponentFor(await ensureLeague(tx, user), user.id, season.number, number);
+  if (existing) {
+    // 2.0: a playoff week follows the bracket; a week drawn before 2.0 takes its 2.0 opponent.
+    if (playoffWeek) return settlePostseasonSeries(tx, user, season, existing, now);
+    if (existing.opponentSlot !== null || number < 1 || !isPlayoffSeason(user, season.number)) return existing;
+    const team = opponentFor(await ensureLeague(tx, user), user.id, season.number, number, playoffsFromOf(user));
+    return redrawConvertedSeries(tx, user, season, existing, team);
+  }
+  // From the player's league: on the season's schedule (services/league), or the bracket.
+  let opponent;
+  if (playoffWeek) {
+    opponent = assignmentColumns(await postseasonAssignment(tx, user, season, number, now));
+  } else {
+    const team = opponentFor(await ensureLeague(tx, user), user.id, season.number, number, playoffsFromOf(user));
+    opponent = { opponentName: team.name, opponentColors: [...team.colors], opponentSeed: team.seed, opponentSlot: team.slot };
+  }
   await tx
     .insert(series)
-    .values({
-      id: uuidv7(),
-      userId: user.id,
-      seasonId: season.id,
-      number,
-      startDate,
-      opponentName: opponent.name,
-      opponentColors: [...opponent.colors],
-      opponentSeed: opponent.seed,
-      createdAt: now,
-    })
+    .values({ id: uuidv7(), userId: user.id, seasonId: season.id, number, startDate, ...opponent, offDay: offDayForSeries(user, number), createdAt: now })
     .onConflictDoNothing();
   const created = await findSeriesByStart(tx, user.id, startDate);
   if (!created) throw new Error(`Series ${number} could not be created`);
@@ -158,6 +171,8 @@ export async function ensureSeriesGames(tx: Db, user: UserRow, row: SeriesRow, n
     });
   }
   if (values.length > 0) await tx.insert(games).values(values).onConflictDoNothing();
+  // 2.0: the week's off day is a no-decision from the start.
+  if (row.offDay !== null) await applyOffDay(tx, user, row, now);
 }
 
 /**

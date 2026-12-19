@@ -9,6 +9,7 @@ import {
   evaluateGame,
   opponentScore,
   pinchHitThreshold,
+  isNoDecisionDetail,
   scoreline,
   seriesStatus,
   type GameEvaluation,
@@ -69,9 +70,14 @@ export function isLocked(game: GameDto, now: Date, timeZone: string): boolean {
   );
 }
 
-/** A suspended game that ended with no decision (final, neither W nor L). */
+/** A game that ended with no decision (final, neither W nor L): suspended, or the off day. */
 export function isNoDecision(game: Pick<GameSummaryDto, 'status' | 'resultDetail'>): boolean {
-  return game.status === 'final' && game.resultDetail === 'suspended';
+  return game.status === 'final' && isNoDecisionDetail(game.resultDetail);
+}
+
+/** The week's off day: final from the start, no lineup, no decision. */
+export function isOffDay(game: Pick<GameSummaryDto, 'resultDetail'>): boolean {
+  return game.resultDetail === 'off';
 }
 
 /** Series games as the rules see them, with no-decisions and run differential for the tiebreak. */
@@ -86,6 +92,7 @@ export function seriesGameStates(games: readonly GameSummaryDto[]): SeriesGameSt
       suspended: g.suspended,
       result: g.status === 'final' ? g.result : null,
       noDecision: isNoDecision(g),
+      off: isOffDay(g),
       runDiff: line ? line.us - line.them : 0,
     };
   });
@@ -133,10 +140,12 @@ export function thresholdAfterAdding(
 
 /** "Runs to win 4 → 6" (and the opponent's answer) before a task is added. */
 export function addMath(
-  game: Pick<GameDto, 'entries' | 'ilHolds' | 'threshold' | 'editPolicy'>,
+  game: Pick<GameDto, 'entries' | 'ilHolds' | 'threshold' | 'editPolicy'> & Partial<Pick<GameDto, 'resultDetail'>>,
   add: { taskId: string; points: number; required: boolean },
 ) {
   const after = thresholdAfterAdding(game, add);
+  // The off day starts from nothing: runs to win is just what's added.
+  if (game.resultDetail === 'off') return { before: 0, after, opponentBefore: 0, opponentAfter: opponentScore(after) };
   return { before: game.threshold, after, opponentBefore: opponentScore(game.threshold), opponentAfter: opponentScore(after) };
 }
 

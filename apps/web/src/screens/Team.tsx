@@ -19,17 +19,20 @@ import {
   useTasksQuery,
 } from '../app/queries';
 import { useTasksModal } from '../app/tasksModal';
-import { IconChevronRight, IconInfo, IconWarning } from '../components/icons';
+import { IconChevronRight, IconWarning } from '../components/icons';
 import { RemindersCard } from '../components/RemindersCard';
 import { initialPlan, samePlan, WeekPlanGrid, weekPlanBodies } from '../components/WeekPlanGrid';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { AllowanceChips, IlExplainer, TaskGroup, TaskSheet } from '../components/TaskViews';
 import { formatRange, formatTimeOfDay, formatWinPct, signed } from '../lib/format';
+import { isLeaving } from '../lib/tasks';
 import type { CareerDto, SeasonDto, SeriesSummaryDto } from '@7gs/contracts';
+import { historyWeekName, seedsLine, seedTag } from '../lib/playoffs';
 import { vocab } from '../vocab';
 import { Clubhouse, GoalCard, Pace, seasonStatItems, seasonStatusLabel, seasonTotals, StatGrid, Standings, type StatItem } from './Season';
 import { ordinal, TeamMark } from './LeagueStandings';
 import { WeekCardView } from './WeekCard';
+import { HelpButton } from '../components/Help';
 import { TeamBadge } from '../components/Badges';
 import { ReleaseNoteView } from '../components/WhatsNew';
 import { APP_VERSION, latestVersionOf, RELEASES, SINCE_LAST_MAJOR, versionLabel } from '../releaseNotes';
@@ -38,10 +41,12 @@ import { useBadgeCount } from './Badges';
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
 export const TEAM_SECTIONS = {
+  tasks: 'Tasks',
   lineups: 'This Week',
   rotation: 'Default Lineups',
   il: 'Injuries',
   history: 'Team History',
+  playoffs: 'Playoffs',
   settings: 'Settings',
 } as const;
 
@@ -50,9 +55,12 @@ function SubPage({
   title,
   className,
   inManagement = false,
+  help,
   children,
 }: {
   title: string;
+  /** What the page is for, behind a (?) beside the title. */
+  help?: ReactNode;
   className?: string;
   /** Under Management: the breadcrumb runs Team / Management /. */
   inManagement?: boolean;
@@ -71,7 +79,10 @@ function SubPage({
               </>
             ) : null}
           </p>
-          <h1 className="screen__title">{title}</h1>
+          <h1 className="screen__title">
+            {title}
+            {help ? <HelpButton title={title}>{help}</HelpButton> : null}
+          </h1>
         </div>
       </header>
       {children}
@@ -114,9 +125,13 @@ export function TeamScreen() {
       {s && totals ? <Pace season={s} total={totals.total} /> : null}
       </div>
       <div className="split__b">
-      {s && totals ? <StatGrid items={seasonStatItems(s, totals.total, [badgesStat(badges), ...titleStats(career.data)])} /> : null}
+      {s && totals ? <StatGrid items={seasonStatItems(s, totals.total, [badgesStat(badges)])} /> : null}
+      <TitleGrid career={career.data} />
       <nav className="todo teamnav" aria-label={vocab.tabs.team}>
-        <TeamLink to="/team/management" title={vocab.flavor.management} sub="This Week, Default Lineups and Injuries." />
+        <TeamLink to="/team/management" title={vocab.flavor.management} sub="Your tasks, This Week, Default Lineups and Injuries." />
+        {s?.format === 'playoffs' ? (
+          <TeamLink to="/team/playoffs" title={TEAM_SECTIONS.playoffs} sub="The bracket: seeds, rounds and who’s still in." />
+        ) : null}
         <TeamLink to="/team/history" title={TEAM_SECTIONS.history} sub="Past series and seasons, and your career stats." />
         <TeamLink to="/team/settings" title={TEAM_SECTIONS.settings} sub="Name, sport, look, reminders and account." />
       </nav>
@@ -139,6 +154,7 @@ export function ManagementScreen() {
   return (
     <SubPage title={vocab.flavor.management}>
       <nav className="todo teamnav" aria-label={vocab.flavor.management}>
+        <TeamLink to="/team/tasks" title={TEAM_SECTIONS.tasks} sub="Edit a task’s runs and notes, or add one." />
         <TeamLink to="/team/lineups" title={TEAM_SECTIONS.lineups} sub="This week’s days, one by one. Changes here don’t repeat." />
         <TeamLink to="/team/rotation" title={TEAM_SECTIONS.rotation} sub="What each weekday starts with, every new week." />
         <TeamLink
@@ -234,13 +250,40 @@ function badgesStat(count: number | null): StatItem {
   return { label: 'Badges', value: count === null ? '–' : String(count), to: '/team/badges' };
 }
 
-/** Championships across every season, for the team stats. */
-function titleStats(c: CareerDto | undefined): StatItem[] {
-  return [
-    { label: 'Division titles', value: c ? String(c.divisionTitles) : '–' },
-    { label: 'Conference titles', value: c ? String(c.conferenceTitles) : '–' },
-    { label: 'League titles', value: c ? String(c.leagueTitles) : '–' },
+/**
+ * Titles across every season (GAME_DESIGN §8a): the regular season's three over the
+ * postseason's three. A championship above zero turns gold with a 🏆. 1.x conference and
+ * league titles count as Top Seeds and Best Records.
+ */
+export function TitleGrid({ career: c, label = 'Titles' }: { career: CareerDto | undefined; label?: string }) {
+  const tiles: { label: string; value: number | undefined; champ?: boolean }[] = [
+    { label: 'Division Titles', value: c?.divisionTitles },
+    { label: 'Top Seeds', value: c?.conferenceTitles },
+    { label: 'Best Records', value: c?.leagueTitles },
+    { label: 'Playoff Trips', value: c?.playoffTrips },
+    { label: 'Conf. Champs', value: c?.conferenceChamps, champ: true },
+    { label: 'League Champs', value: c?.leagueChamps, champ: true },
   ];
+  return (
+    <dl className="statgrid titlegrid" aria-label={label}>
+      {tiles.map((t) => {
+        const gold = t.champ === true && (t.value ?? 0) > 0;
+        return (
+          <div key={t.label} className={`stat${gold ? ' stat--gold' : ''}`}>
+            <dt>{t.label}</dt>
+            <dd>
+              {gold ? (
+                <span className="stat__trophy" aria-hidden="true">
+                  🏆{' '}
+                </span>
+              ) : null}
+              {t.value === undefined ? '–' : String(t.value)}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
 }
 
 /** "Wichita Falls Whenevers" → "Whenevers". */
@@ -310,16 +353,6 @@ function TeamLink({ to, title, sub }: { to: string; title: string; sub: string }
 export function LineupsScreen() {
   return (
     <SubPage title={TEAM_SECTIONS.lineups} className="screen--board" inManagement>
-      <aside className="explainer explainer--plan">
-        <IconInfo />
-        <div>
-          <p className="explainer__title">Only this week</p>
-          <p>
-            Changes here are for these days only and don’t repeat. Next week’s days open here on Friday. For a task you want
-            every week, add it to <Link to="/team/rotation">{TEAM_SECTIONS.rotation}</Link>.
-          </p>
-        </div>
-      </aside>
       <WeekCardView />
     </SubPage>
   );
@@ -362,8 +395,50 @@ export function ChangesScreen() {
 
 export function RotationScreen() {
   return (
-    <SubPage title={TEAM_SECTIONS.rotation} inManagement>
+    <SubPage
+      title={TEAM_SECTIONS.rotation}
+      inManagement
+      help={
+        <>
+          <p>Every week starts here: a new week copies these when it opens (next week opens Friday).</p>
+          <p>
+            Saving also updates those days on weeks already open, unless the week has started. To change one day only, use{' '}
+            <Link to="/team/lineups">{TEAM_SECTIONS.lineups}</Link>.
+          </p>
+        </>
+      }
+    >
       <Rotation />
+    </SubPage>
+  );
+}
+
+/** Team → Management → Tasks: every task, to edit its runs, notes or kind. */
+export function TasksScreen() {
+  const tasks = useTasksQuery();
+  const me = useMeQuery();
+  const tasksModal = useTasksModal();
+  const [selected, setSelected] = useState<TaskDto | null>(null);
+  if (tasks.isPending) return <Loading label="Loading your tasks" />;
+  if (tasks.isError) return <ErrorPanel error={tasks.error} onRetry={() => void tasks.refetch()} />;
+  const all = tasks.data;
+  const active = all.filter((t) => t.status === 'active');
+  const injured = all.filter((t) => t.status === 'injured');
+  const leaving = all.filter(isLeaving);
+  const done = all.filter((t) => t.status === 'retired' && t.deletedAt === null);
+  const current = selected ? (all.find((t) => t.id === selected.id) ?? selected) : null;
+  return (
+    <SubPage title={TEAM_SECTIONS.tasks} inManagement>
+      <p className="muted taskspage__lede">Tap a task to change what it’s worth or its notes.</p>
+      <button type="button" className="btn taskspage__add" onClick={tasksModal.open}>
+        {vocab.tabs.addTask}
+      </button>
+      {all.length === 0 ? <p className="muted">Nothing yet. Add the habits and to-dos you want to get done.</p> : null}
+      {active.length > 0 ? <TaskGroup title={`Active · ${active.length}`} tasks={active} onSelect={setSelected} /> : null}
+      {injured.length > 0 ? <TaskGroup title={`${vocab.term.paused} · ${injured.length}`} tasks={injured} onSelect={setSelected} /> : null}
+      {leaving.length > 0 ? <TaskGroup title={`Deleted, leaving after this week · ${leaving.length}`} tasks={leaving} onSelect={setSelected} /> : null}
+      {done.length > 0 ? <TaskGroup title={`Done one-offs · ${done.length}`} tasks={done} onSelect={setSelected} /> : null}
+      {current ? <TaskSheet task={current} today={me.data?.today ?? null} onClose={() => setSelected(null)} /> : null}
     </SubPage>
   );
 }
@@ -441,7 +516,6 @@ function CareerCard({ career: c }: { career: CareerDto }) {
     [vocab.terms.longestWinStreak, String(c.longestWinStreak)],
     [vocab.terms.rallyWins, String(c.rallyWins)],
     [vocab.terms.runDifferential, signed(c.displayDifferential)],
-    ...titleStats(c).map((x): [string, string] => [x.label, x.value]),
   ];
   return (
     <section className="card career" aria-labelledby="career-title">
@@ -466,8 +540,22 @@ function CareerCard({ career: c }: { career: CareerDto }) {
           </div>
         ))}
       </dl>
+      <TitleGrid career={c} />
     </section>
   );
+}
+
+/** A season's titles and playoff run, as its history line shows them. */
+export function seasonHonors(s: SeasonDto): string[] {
+  const p = s.playoffs;
+  // "Playoffs (#1 seed)" already says Top Seed (the best record in the conference is the #1 seed).
+  const seedShown = !!p?.qualified && !p.conferenceChampion && !p.leagueChampion;
+  return [
+    s.titles?.division ? 'Division title' : null,
+    s.titles?.conference && !(seedShown && p?.seed === 1) ? 'Top Seed' : null,
+    s.titles?.league ? 'Best Record' : null,
+    p?.leagueChampion ? 'League Champions' : p?.conferenceChampion ? 'Conference Champions' : p?.qualified ? `Playoffs (#${p.seed} seed)` : null,
+  ].filter((x): x is string => x !== null);
 }
 
 const STATUS_WORD: Record<SeasonDto['status'], string> = {
@@ -491,23 +579,18 @@ function SeasonHistory({ season: s, defaultOpen }: { season: SeasonDto; defaultO
             {STATUS_WORD[s.status]} · {formatRange(s.startDate, s.playEndDate)} · {vocab.terms.seriesRecord} {s.seriesWon}–{s.seriesLost}
             {s.winGoal !== null ? ` · Goal ${s.winGoal}` : ''}
           </span>
-          {s.titles?.division || s.titles?.conference || s.titles?.league ? (
-            <span className="seasonhist__titles">
-              🏆{' '}
-              {[
-                s.titles.division ? 'Division champions' : null,
-                s.titles.conference ? 'Conference champions' : null,
-                s.titles.league ? 'League champions' : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </span>
-          ) : null}
+          {seasonHonors(s).length > 0 ? <span className="seasonhist__titles">🏆 {seasonHonors(s).join(' · ')}</span> : null}
         </summary>
         {series.isPending && open ? <p className="loading-line">Loading series…</p> : null}
         {open ? (
           <p className="seasonhist__standings">
             <Link to={`/team/standings?season=${s.id}`}>Standings</Link>
+            {s.format === 'playoffs' ? (
+              <>
+                {' · '}
+                <Link to={`/team/playoffs?season=${s.id}`}>Playoffs</Link>
+              </>
+            ) : null}
           </p>
         ) : null}
         {series.data ? (
@@ -536,7 +619,8 @@ function SeriesRow({ series: x }: { series: SeriesSummaryDto }) {
     <Link to={`/team/history/series/${x.id}`} className={`todo__item seriesrow seriesrow--${x.result ?? 'open'}`}>
       <span>
         <strong>
-          {vocab.seriesName(x.number)} · vs {x.opponent.name}
+          {historyWeekName(x)} · vs {seedsLine(x) ? `${seedTag(x.opponentSeed)} ` : ''}
+          {x.opponent.name}
         </strong>
         <small>
           {formatRange(x.startDate, x.endDate)}
@@ -554,13 +638,9 @@ function SeriesRow({ series: x }: { series: SeriesSummaryDto }) {
 /** /film-room and /film-room?tab=… from before Team existed. */
 export function FilmRoomRedirect() {
   const [params] = useSearchParams();
-  const tasksModal = useTasksModal();
   const tab = params.get('tab');
   const toTasks = tab === 'tasks' || tab === 'roster';
-  useEffect(() => {
-    if (toTasks) tasksModal.open();
-  }, [toTasks, tasksModal]);
-  return <Navigate to={tab === 'rotation' ? '/team/rotation' : toTasks ? '/team' : '/team/lineups'} replace />;
+  return <Navigate to={tab === 'rotation' ? '/team/rotation' : toTasks ? '/team/tasks' : '/team/lineups'} replace />;
 }
 
 export function StarterRedirect() {
@@ -582,16 +662,6 @@ function Rotation() {
   const saved = starters.data ?? [];
   return (
     <section aria-label={vocab.flavor.rotation}>
-      <aside className="explainer explainer--plan">
-        <IconInfo />
-        <div>
-          <p className="explainer__title">Every week starts here</p>
-          <p>
-            A new week copies these when it opens (next week opens Friday). Saving also updates those days on weeks already open,
-            unless the week has started. To change one day only, use <Link to="/team/lineups">{TEAM_SECTIONS.lineups}</Link>.
-          </p>
-        </div>
-      </aside>
       <WeekPlanCard
         // A fresh plan whenever the saved lineups change (after a save, or a day edited below).
         key={saved.map((s) => `${s.weekday}:${s.lineup.map((l) => `${l.taskId}${l.required ? '!' : ''}`).join(',')}`).join('|')}
@@ -604,7 +674,12 @@ function Rotation() {
       <ol className="rotation">
         {saved.map((s) => (
           <li key={s.weekday}>
-            <StarterCard starter={s} tasks={byId} defaultLockTime={me.data?.defaultLockTime ?? null} />
+            <StarterCard
+              starter={s}
+              tasks={byId}
+              defaultLockTime={me.data?.defaultLockTime ?? null}
+              off={me.data?.offDay === s.weekday}
+            />
           </li>
         ))}
       </ol>
@@ -666,10 +741,13 @@ function StarterCard({
   starter,
   tasks,
   defaultLockTime,
+  off,
 }: {
   starter: StarterDto;
   tasks: Map<string, TaskDto>;
   defaultLockTime: string | null;
+  /** This weekday is the off day. */
+  off: boolean;
 }) {
   const musts = starter.lineup.filter((s) => s.required).length;
   const injured = [...starter.lineup, ...starter.bench].filter((s) => tasks.get(s.taskId)?.status === 'injured').length;
@@ -687,7 +765,8 @@ function StarterCard({
           {lock ? vocab.lock.firstPitchAt(formatTimeOfDay(lock)) : vocab.lock.firstPitchOnCheckoff}
           {injured > 0 ? ` · ${injured} on ${vocab.terms.pausedShort}` : ''}
         </span>
-        {starter.warnings.length > 0 ? (
+        {off ? <span className="starter-card__off">{vocab.rest.defaultNote}</span> : null}
+        {starter.warnings.length > 0 && !off ? (
           <span className="starter-card__warn">
             <IconWarning width={16} height={16} /> {vocab.starterWarning[starter.warnings[0]!]}
           </span>

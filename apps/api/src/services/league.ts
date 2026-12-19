@@ -3,7 +3,15 @@
 // a series' opponent comes from the season's schedule (rules scheduledOpponent): 4 division
 // rivals, 5 from the rest of the conference, 3 from the other conference.
 
-import { generateLeague, hashSeed, leagueSeedFor, replacementTeamName, scheduledOpponent, teamNameNeedsReplacing } from '@7gs/rules';
+import {
+  generateLeague,
+  hashSeed,
+  leagueSeedFor,
+  replacementTeamName,
+  scheduledOpponent,
+  teamNameNeedsReplacing,
+  type PlayoffsFrom,
+} from '@7gs/rules';
 import { and, asc, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { appSettings, leagueTeams, series, type UserRow } from '../db/schema';
@@ -15,9 +23,18 @@ export interface LeagueTeamRow {
   seed: number;
 }
 
-/** The team a series is against, from the player's league. */
-export function opponentFor(league: LeagueTeamRow[], userId: string, seasonNumber: number, seriesNumber: number): LeagueTeamRow {
-  const { slot } = scheduledOpponent(leagueSeedFor(userId), seasonNumber, seriesNumber);
+/**
+ * The team a regular-season series (or Head Start) is against, from the player's league.
+ * A 2.0 season's playoff weeks come from services/playoffs instead.
+ */
+export function opponentFor(
+  league: LeagueTeamRow[],
+  userId: string,
+  seasonNumber: number,
+  seriesNumber: number,
+  from: PlayoffsFrom = null,
+): LeagueTeamRow {
+  const { slot } = scheduledOpponent(leagueSeedFor(userId), seasonNumber, seriesNumber, from);
   const team = league.find((t) => t.slot === slot);
   if (!team) throw new Error(`League team ${slot} missing for ${userId}`);
   return team;

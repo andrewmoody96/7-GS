@@ -29,9 +29,16 @@ export type GameResult = (typeof GAME_RESULTS)[number];
  * - rally: a loss overturned by a Rally Cap
  * - suspended: a suspended game that couldn't be resumed that week; final with no
  *   decision (result null), counted as neither a W nor an L
+ * - off: the player's weekly off day (2.0); final from the start with no decision,
+ *   like a suspended game
  */
-export const RESULT_DETAILS = ['clean', 'short', 'forfeit', 'no_appeal', 'rally', 'suspended'] as const;
+export const RESULT_DETAILS = ['clean', 'short', 'forfeit', 'no_appeal', 'rally', 'suspended', 'off'] as const;
 export type ResultDetail = (typeof RESULT_DETAILS)[number];
+
+/** A final with no W or L: a suspended game that couldn't resume, or an off day. */
+export function isNoDecisionDetail(detail: ResultDetail | null | undefined): boolean {
+  return detail === 'suspended' || detail === 'off';
+}
 
 export const SEASON_STATUSES = ['upcoming', 'active', 'offseason', 'complete'] as const;
 export type SeasonStatus = (typeof SEASON_STATUSES)[number];

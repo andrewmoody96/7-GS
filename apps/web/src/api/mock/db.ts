@@ -1,7 +1,7 @@
 // Storage shapes for the in-browser mock backend. They mirror the tables in
 // docs/DATA_MODEL_AND_API.md §3 (camelCased), keeping only what the mock needs.
 
-import type { ReminderPrefsDto } from '@7gs/contracts';
+import type { ReminderPrefsDto, SeriesDto } from '@7gs/contracts';
 import type { LaterSeasonStart, Theme } from '@7gs/rules';
 import type {
   GameResult,
@@ -39,6 +39,10 @@ export interface UserRow {
   hasPassword?: boolean;
   /** Guided setup finished; absent (the seeded demo, older saves) counts as done. */
   setupDone?: boolean;
+  /** Where 2.0 begins (rules PlayoffsFrom); absent = Season 1, so the demo is all 2.0. */
+  playoffsFrom?: { season: number; fromSeries: number };
+  /** 2.0: the standing weekly off day (ISO weekday); absent = none. */
+  offDay?: number | null;
   createdAt: string;
 }
 
@@ -85,9 +89,18 @@ export interface SeriesRow {
   number: number;
   startDate: LocalDate;
   opponent: { seed: number; name: string; colors: [string, string] };
+  /** 2.0: a regular-season week, a playoff round, an Exhibition, or not decided yet. */
+  kind: SeriesDto['kind'];
+  /** The opponent's league slot; null while undecided. */
+  opponentSlot: number | null;
+  /** Playoff seeds (a playoff series only). */
+  yourSeed: number | null;
+  opponentPlayoffSeed: number | null;
   /** Set once all seven games are final and the series has been closed out. */
   closedAt: string | null;
   ironMan: boolean | null;
+  /** 2.0: this week's off day (ISO weekday), kept once the week begins; absent = none. */
+  offDay?: number | null;
 }
 
 export interface EntryRow {
@@ -222,7 +235,8 @@ export interface MagicLinkRow {
   usedAt: string | null;
 }
 
-export const MOCK_DB_VERSION = 5;
+// 6: 2.0 playoffs (series kind, seeds), so saved demos reseed into a 2.0 season.
+export const MOCK_DB_VERSION = 6;
 
 export interface MockDb {
   version: typeof MOCK_DB_VERSION;

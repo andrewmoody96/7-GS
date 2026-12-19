@@ -9,13 +9,14 @@ import { AppProviders } from '../app/routes';
 import { scoutOpponent, SeriesScreen } from './Series';
 
 function row(name: string, you = false): StandingsRowDto {
-  return { you, name, colors: you ? null : ['#000000', '#ffffff'], wins: 10, losses: 5, winPct: 0.667, gamesBack: 1.5, divWins: 4, divLosses: 2, conferenceWins: 7, conferenceLosses: 3, runDiff: 3 };
+  return { you, name, colors: you ? null : ['#000000', '#ffffff'], wins: 10, losses: 5, winPct: 0.667, gamesBack: 1.5, divWins: 4, divLosses: 2, conferenceWins: 7, conferenceLosses: 3, runDiff: 3, mark: null };
 }
 
 const standings = {
   seasonId: 's',
   seasonNumber: 1,
   complete: false,
+  format: 'classic',
   titles: null,
   league: [],
   conferences: [
@@ -47,6 +48,8 @@ describe('Scouting report', () => {
     const series = await api.call('getCurrentSeries');
     expect(within(card).getByRole('heading', { level: 2 })).toHaveTextContent(series!.opponent.name);
     for (const label of ['Their record', 'Their place', 'Their division', 'Their conference']) expect(within(card).getByText(label)).toBeInTheDocument();
-    expect(within(card).getByText(/^They play in the /)).toHaveTextContent(/counts toward your/);
+    // The demo's week 10 is a playoff series: it counts toward the season record only.
+    expect(series!.kind).toBe('playoff');
+    expect(within(card).getByText(/^They play in the /)).toHaveTextContent(/count toward your season record, not the standings/);
   });
 });
