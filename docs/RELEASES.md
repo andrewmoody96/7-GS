@@ -4,11 +4,11 @@ How versions are numbered, how often things ship, and what to do on release day.
 
 ## Version numbers
 
-| Kind        | Example | What's in it                                                               | Players see                                                          |
-| ----------- | ------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| **Major**   | 2.0     | Changes to how the game is played (scoring, rules), or very large features | The What's new popup                                                 |
-| **Feature** | 1.2     | New features, gathered into one release                                    | The What's new popup                                                 |
-| **Fix**     | 1.2.1   | Bug fixes, typos, small visual tweaks                                      | Nothing pops up. Listed in Settings → What's changed if worth a line |
+| Kind | Example | What's in it | Players see |
+|---|---|---|---|
+| **Major** | 2.0 | Changes to how the game is played (scoring, rules), or very large features | The What's new popup |
+| **Feature** | 1.2 | New features, gathered into one release | The What's new popup |
+| **Fix** | 1.2.1 | Bug fixes, typos, small visual tweaks | Nothing pops up. Listed in Settings → What's changed if worth a line |
 
 **Betas** carry a `-beta` suffix (`1.1.0-beta`) while the app is invite-only and still
 being finished.
