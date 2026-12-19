@@ -86,6 +86,12 @@ export const RELEASES: readonly ReleaseNote[] = [
     improved: ['Standings show one table at a time, starting with your division. Tap your place up top to switch.'],
     patches: [
       {
+        version: '1.4.7-beta',
+        fixed: [
+          'This Week has a new layout: pick a day, then change it right there. On a tablet or computer, the days sit beside the day you’re on and use the whole screen.',
+        ],
+      },
+      {
         version: '1.4.6-beta',
         fixed: ['The Series screen no longer shows an old score on a slow connection, like right after a Scorer’s review.'],
       },

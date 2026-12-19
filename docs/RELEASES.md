@@ -4,11 +4,11 @@ How versions are numbered, how often things ship, and what to do on release day.
 
 ## Version numbers
 
-| Kind | Example | What's in it | Players see |
-|---|---|---|---|
-| **Major** | 2.0 | Changes to how the game is played (scoring, rules), or very large features | The What's new popup |
-| **Feature** | 1.2 | New features, gathered into one release | The What's new popup |
-| **Fix** | 1.2.1 | Bug fixes, typos, small visual tweaks | Nothing pops up. Listed in Settings → What's changed if worth a line |
+| Kind        | Example | What's in it                                                               | Players see                                                          |
+| ----------- | ------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| **Major**   | 2.0     | Changes to how the game is played (scoring, rules), or very large features | The What's new popup                                                 |
+| **Feature** | 1.2     | New features, gathered into one release                                    | The What's new popup                                                 |
+| **Fix**     | 1.2.1   | Bug fixes, typos, small visual tweaks                                      | Nothing pops up. Listed in Settings → What's changed if worth a line |
 
 **Betas** carry a `-beta` suffix (`1.1.0-beta`) while the app is invite-only and still
 being finished.
@@ -64,6 +64,7 @@ Pull requests can merge into `main` whenever they're ready (the GitHub Pages dem
 ## History
 
 - **2.0.0-beta** (December 2026): playoffs (9 regular series, then Conference Semifinals, Conference Championship Series and League Championship, then Review Week); Exhibition series for teams that are out; a bracket screen; titles become Division Titles, Top Seeds, Best Records, Conference Champs and League Champs; 12 postseason badges; a steadier simulated league and fresh opponents first; seasons in series 6 or earlier convert, later ones switch at their next season. Also: a weekly off day (a no-decision, set in Settings, which can still be played by adding a task; migration 0024); a Tasks page under Team → Management; add a task to the lineup or the bench from any Add sheet; tips behind (?) help buttons; a compact Today that shows the lineup without scrolling.
+- **1.4.7-beta** (December 2026): This Week redesigned for every screen: a day picker (a strip on phones, a list beside the day on tablets and computers) and the picked day edited in place, one change at a time (must-hit, order, bench, remove, add). The screen uses the full width on tablets and computers.
 - **1.4.6-beta** (December 2026): the offline cache for today, the current series, tasks and starters answers only when the network fails, no longer after a 4-second timeout, which had shown an old series (e.g. from before a Scorer's review) as current.
 - **1.4.5-beta** (December 2026): Scorer's review, the morning after: last night's unchecked lineup tasks can be checked off once, counting at 11:59:59 p.m. (migration 0022); games go final at midnight instead of 12:30 a.m.; the account's time zone follows the phone unless set to a fixed one (Team & account); makeup games labelled "Makeup" on the series strip.
 - **1.4.4-beta** (December 2026): admin only: a read-only Query page (SQL editor with suggestions and Format, sortable pages of 50 rows, CSV download; 20-second limit); a weekly Monday email to admins about sign-ups, refused or unused sign-ins and activity; a 90-day log of sign-in requests (migration 0021).

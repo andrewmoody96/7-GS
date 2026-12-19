@@ -103,7 +103,8 @@ describe('Lineups: adding to a later day', () => {
     const user = userEvent.setup();
     const { api } = renderWithApp(<LineupsScreen />, '/team/lineups');
     // Friday demo: Saturday is a later day in a week that has already started.
-    const saturday = await screen.findByRole('listitem', { name: /^Sat / });
+    await user.click(await screen.findByRole('tab', { name: /^Sat / }));
+    const saturday = screen.getByRole('tabpanel');
     await user.click(within(saturday).getAllByRole('button', { name: /^Add a task$/ })[0]!);
     const dialog = await screen.findByRole('dialog');
     const toggle = within(dialog).getByRole('switch', { name: 'Make it a must-hit' });
@@ -137,14 +138,53 @@ describe('Lineups: the weekly lineup card', () => {
     const user = userEvent.setup();
     renderWithApp(<LineupsScreen />, '/team/lineups');
     expect(await screen.findByText('Week in progress — add only')).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) / })).toHaveLength(7);
-    expect(screen.queryByRole('button', { name: /Edit day/ })).toBeNull();
+    expect(screen.getAllByRole('tab', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) / })).toHaveLength(7);
+    // Today (Friday) is the day shown first, and it's add-only: no must-hit switches.
+    expect(screen.getByRole('tab', { name: /^Fri .*today$/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('button', { name: /^Must-hit: / })).toBeNull();
     expect(screen.getAllByRole('button', { name: /^Add a task$/ }).length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('tab', { name: /Next week/ }));
     expect(await screen.findByText('Planning')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /Edit day/ })).toHaveLength(7));
+    // Next week opens on Monday, ready to edit.
+    expect(await screen.findByRole('button', { name: 'Add a task to Mon' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Add a task$/ })).toBeNull();
+  });
+
+  it('edits a planned day in place: a must-hit, the order and the bench', async () => {
+    const user = userEvent.setup();
+    const { api } = renderWithApp(<LineupsScreen />, '/team/lineups');
+    expect(await screen.findByText('Week in progress — add only')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Next week/ }));
+    expect(await screen.findByText('Planning')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Add a task to Mon' }, { timeout: 3000 });
+    await user.click(screen.getByRole('tab', { name: /^Tue / }));
+    const panel = screen.getByRole('tabpanel');
+    const names = () =>
+      within(panel)
+        .getAllByRole('listitem')
+        .map((li) => li.querySelector('.taskname')?.textContent);
+    const first = names()[0]!;
+    const second = names()[1]!;
+
+    const must = within(panel).getByRole('button', { name: `Must-hit: ${second}` });
+    const wasOn = must.getAttribute('aria-pressed') === 'true';
+    await user.click(must);
+    await waitFor(() => expect(within(panel).getByRole('button', { name: `Must-hit: ${second}` })).toHaveAttribute('aria-pressed', String(!wasOn)));
+
+    await user.click(within(panel).getByRole('button', { name: `Move ${second} up` }));
+    await waitFor(() => expect(names().slice(0, 2)).toEqual([second, first]));
+
+    await user.click(within(panel).getByRole('button', { name: `More for ${first}` }));
+    const menu = await screen.findByRole('dialog');
+    await user.click(within(menu).getByRole('button', { name: /Move to the bench/ }));
+    await waitFor(async () => {
+      const weeks = (await api.call('listWeeks')).weeks;
+      const week = await api.call('getWeek', { params: { startDate: weeks[weeks.length - 1]!.startDate } });
+      const tuesday = week.games.find((g) => new Date(`${g.playedDate}T12:00:00Z`).getUTCDay() === 2)!;
+      expect(tuesday.entries.find((e) => e.taskName === first)?.role).toBe('bench');
+      expect(tuesday.entries.find((e) => e.taskName === second)).toMatchObject({ role: 'lineup', position: 1, required: !wasOn });
+    });
   });
 });
 
