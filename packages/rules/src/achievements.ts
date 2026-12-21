@@ -64,6 +64,29 @@ export interface AchievementStats {
   goalsReached: number;
   /** Seasons in which every series was won. */
   perfectSeasons: number;
+  // Postseason (2.0, GAME_DESIGN §8a). Titles count every season, 1.x ones included.
+  /** 2.0 seasons still in the playoff race going into the last regular-season week. */
+  huntSeasons: number;
+  /** Seasons that made the playoffs (Playoff Trips). */
+  playoffTrips: number;
+  /** Playoff games won (Exhibition games don't count). */
+  postseasonWins: number;
+  /** Finished seasons with a winning record after being eliminated or knocked out (7+ games). */
+  finishingStrong: number;
+  /** Best record in the division. */
+  divisionTitles: number;
+  /** Best record in the conference (1.x conference titles). */
+  topSeeds: number;
+  /** Playoff series won. */
+  playoffSeriesWon: number;
+  /** Playoff series won after trailing 1–3. */
+  brinkComebacks: number;
+  conferenceChamps: number;
+  leagueChamps: number;
+  /** Seasons with all 21 playoff games won. */
+  perfectPostseasons: number;
+  /** Seasons with the league's Best Record and the League Championship. */
+  completeSeasons: number;
 }
 
 export type AchievementMetric = keyof AchievementStats;
@@ -115,7 +138,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   a('perfect-game', 'regular', 'Perfect Game', '💯', 'perfectGames', 5, 'Play 5 perfect games: every task done, with 5+ runs to win and 3+ tasks.'),
 
   // All-Star: a strong month or two.
-  a('sweep', 'all_star', 'Sweep', '🧹', 'sweeps', 1, 'Win all 7 games of a series.'),
+  a('sweep', 'all_star', 'Sweep', '🧹', 'sweeps', 1, 'Win every game of a series: 7–0, or 6–0 with an off day.'),
   a('iron-man', 'all_star', 'Iron Man', '🦾', 'ironManWins', 1, 'Win a series in a week played as scheduled: no Rainouts, no Suspended games.'),
   a('sharp', 'all_star', 'Sharp', '✨', 'perfectGames', 15, 'Play 15 perfect games (5+ runs to win, 3+ tasks).'),
   a('on-fire', 'all_star', 'On Fire', '☄️', 'longestWinStreak', 10, 'Win 10 games in a row.'),
@@ -142,6 +165,36 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   a('iron-horse', 'hall_of_fame', 'Iron Horse', '🐎', 'daysOpened', 365, 'Open the app on 365 different days.'),
   a('untouchable', 'hall_of_fame', 'Untouchable', '🌟', 'longestWinStreak', 30, 'Win 30 games in a row.'),
   a('legend', 'hall_of_fame', 'Legend', '🏅', 'tasksDone', 5000, 'Check off 5,000 tasks.'),
+
+  // Postseason (2.0): one or more in every tier.
+  a('in-the-hunt', 'rookie', 'In the Hunt', '✋', 'huntSeasons', 1, 'Still be in the playoff race going into the last week of the regular season.'),
+  a('punched-ticket', 'regular', 'Punched Your Ticket', '🎟️', 'playoffTrips', 1, 'Make the playoffs.'),
+  a('postseason-w', 'regular', 'Postseason W', '✌️', 'postseasonWins', 1, 'Win a playoff game.'),
+  a('finishing-strong', 'regular', 'Finishing Strong', '🏁', 'finishingStrong', 1, 'Win more games than you lose after you’re out of the playoff race (at least 7 games).'),
+  a('division-champs', 'all_star', 'Division Champs', '🎖️', 'divisionTitles', 1, 'Win a division title.'),
+  a('top-seed', 'all_star', 'Top Seed', '🔝', 'topSeeds', 1, 'Finish with the best record in your conference.'),
+  a('advancing', 'all_star', 'Advancing', '⏭️', 'playoffSeriesWon', 1, 'Win a playoff series.'),
+  a('conference-champs', 'mvp', 'Conference Champs', '🥈', 'conferenceChamps', 1, 'Win a Conference Championship Series.'),
+  a('league-champs', 'mvp', 'League Champs', '💍', 'leagueChamps', 1, 'Win the League Championship Series.'),
+  a('back-from-the-brink', 'mvp', 'Back from the Brink', '🧗', 'brinkComebacks', 1, 'Win a playoff series after trailing 1–3.'),
+  a('perfect-postseason', 'hall_of_fame', 'Perfect Postseason', '💫', 'perfectPostseasons', 1, 'Win all 21 playoff games in a season.'),
+  a('complete-season', 'hall_of_fame', 'Complete Season', '🏔️', 'completeSeasons', 1, 'Have the league’s best record and win the League Championship Series in the same season.'),
+];
+
+/** Postseason badges: they come with 2.0, so the badge screen can group them. */
+export const POSTSEASON_BADGES: readonly string[] = [
+  'in-the-hunt',
+  'punched-ticket',
+  'postseason-w',
+  'finishing-strong',
+  'division-champs',
+  'top-seed',
+  'advancing',
+  'conference-champs',
+  'league-champs',
+  'back-from-the-brink',
+  'perfect-postseason',
+  'complete-season',
 ];
 
 export interface AchievementProgress {
@@ -189,6 +242,18 @@ export const EMPTY_STATS: AchievementStats = {
   winningSeasons: 0,
   goalsReached: 0,
   perfectSeasons: 0,
+  huntSeasons: 0,
+  playoffTrips: 0,
+  postseasonWins: 0,
+  finishingStrong: 0,
+  divisionTitles: 0,
+  topSeeds: 0,
+  playoffSeriesWon: 0,
+  brinkComebacks: 0,
+  conferenceChamps: 0,
+  leagueChamps: 0,
+  perfectPostseasons: 0,
+  completeSeasons: 0,
 };
 
 // ── From history ─────────────────────────────────────────────────────────────
@@ -208,6 +273,8 @@ export interface AchievementHistory {
     slot: number;
     /** null: a no-decision. */
     result: 'W' | 'L' | null;
+    /** The week's off day (a no-decision with no lineup). */
+    off?: boolean;
     rally: boolean;
     tasksDone: number;
     /** Every lineup task done. */
@@ -221,7 +288,15 @@ export interface AchievementHistory {
    * Every series that's decided (won or lost, from the 4th W or L on, even with games still
    * to play that week) or finished. `ironMan` is null until the week has finished.
    */
-  series: readonly { id: string; startDate: LocalDate; result: 'won' | 'lost' | null; wins: number; ironMan: boolean | null }[];
+  series: readonly {
+    id: string;
+    startDate: LocalDate;
+    result: 'won' | 'lost' | null;
+    wins: number;
+    ironMan: boolean | null;
+    /** A playoff series (2.0 weeks 10–12, not Exhibition). */
+    playoff?: boolean;
+  }[];
   seasons: readonly {
     wins: number;
     losses: number;
@@ -230,17 +305,41 @@ export interface AchievementHistory {
     finished: boolean;
     seriesWon: number;
     seriesLost: number;
+    /** Regular-season titles once decided (1.x seasons too): best record in the division, conference, league. */
+    titles?: { division: boolean; topSeed: boolean; bestRecord: boolean } | null;
+    /** 2.0 seasons. */
+    playoffs?: {
+      /** Not eliminated going into the last regular-season week. */
+      inHunt: boolean;
+      qualified: boolean;
+      conferenceChampion: boolean;
+      leagueChampion: boolean;
+      /** Decided playoff games (Exhibition not included). */
+      playoffWins: number;
+      /** From being eliminated (the e mark) or knocked out to the end of week 12; null if never out. */
+      afterOut: { wins: number; losses: number } | null;
+    } | null;
   }[];
 }
 
-/** The longest run of consecutive dates in `dates`. */
-function longestRun(dates: Iterable<LocalDate>): number {
+/** Games it takes to earn Finishing Strong after being out of the race. */
+export const FINISHING_STRONG_MIN_GAMES = 7;
+/** Playoff games in a season: three best-of-7s, every game played. */
+export const PLAYOFF_GAMES = 21;
+
+/**
+ * The longest run of consecutive dates in `dates`. A `bridge` date (an off day) between two
+ * dates keeps the run going without adding to it.
+ */
+function longestRun(dates: Iterable<LocalDate>, bridge: ReadonlySet<LocalDate> = new Set()): number {
   const sorted = [...new Set(dates)].sort();
   let best = 0;
   let run = 0;
   let prev: LocalDate | null = null;
   for (const d of sorted) {
-    run = prev !== null && addDays(prev, 1) === d ? run + 1 : 1;
+    let next = prev === null ? null : addDays(prev, 1);
+    while (next !== null && next < d && bridge.has(next)) next = addDays(next, 1);
+    run = next === d ? run + 1 : 1;
     best = Math.max(best, run);
     prev = d;
   }
@@ -262,7 +361,12 @@ export function achievementStatsFromHistory(h: AchievementHistory): AchievementS
   s.teamPhoto = h.teamPhoto ? 1 : 0;
   s.defaultLineupsSet = h.defaultLineupsSet;
   s.tasksDone = games.reduce((n, g) => n + g.tasksDone, 0);
-  s.longestCheckStreak = longestRun(games.filter((g) => g.tasksDone > 0).map((g) => g.playedDate));
+  // An off day has no lineup, so it neither breaks nor extends the check-off streak.
+  const offDates = new Set(games.filter((g) => g.off === true).map((g) => g.playedDate));
+  s.longestCheckStreak = longestRun(
+    games.filter((g) => g.tasksDone > 0).map((g) => g.playedDate),
+    offDates,
+  );
 
   const perfect = (g: (typeof games)[number]) =>
     g.result === 'W' &&
@@ -306,13 +410,32 @@ export function achievementStatsFromHistory(h: AchievementHistory): AchievementS
     if (sr.result !== 'won') continue;
     if (sr.ironMan) s.ironManWins += 1;
     s.seriesWon += 1;
-    if (sr.wins === SERIES_LENGTH) s.sweeps += 1;
+    // Every game won: 7–0, or 6–0 in a week with an off day.
+    const offGames = games.filter((g) => g.seriesId === sr.id && g.off === true).length;
+    if (sr.wins === SERIES_LENGTH - offGames) s.sweeps += 1;
     const byNumber = new Map(games.filter((g) => g.seriesId === sr.id).map((g) => [g.gameNumber, g.result]));
     if ([1, 2, 3].every((n) => byNumber.get(n) === 'L')) s.reverseSweeps += 1;
     const firstSixWins = [1, 2, 3, 4, 5, 6].filter((n) => byNumber.get(n) === 'W').length;
     const firstSixLosses = [1, 2, 3, 4, 5, 6].filter((n) => byNumber.get(n) === 'L').length;
     if (firstSixWins === 3 && firstSixLosses === 3 && byNumber.get(7) === 'W') s.game7Wins += 1;
+    if (sr.playoff) {
+      s.playoffSeriesWon += 1;
+      // Trailing 1–3 at any point, in game order.
+      let w = 0;
+      let l = 0;
+      for (const n of [1, 2, 3, 4, 5, 6, 7]) {
+        const r = byNumber.get(n);
+        if (r === 'W') w++;
+        else if (r === 'L') l++;
+        if (w === 1 && l === 3) {
+          s.brinkComebacks += 1;
+          break;
+        }
+      }
+    }
   }
+  const playoffSeries = new Set(h.series.filter((sr) => sr.playoff).map((sr) => sr.id));
+  s.postseasonWins = games.filter((g) => g.result === 'W' && playoffSeries.has(g.seriesId)).length;
 
   for (const se of h.seasons) {
     // A goal counts the day it's reached; the others wait for the season to finish.
@@ -320,6 +443,21 @@ export function achievementStatsFromHistory(h: AchievementHistory): AchievementS
     if (!se.finished) continue;
     if (se.wins > se.losses) s.winningSeasons += 1;
     if (se.seriesWon > 0 && se.seriesLost === 0) s.perfectSeasons += 1;
+  }
+  for (const se of h.seasons) {
+    // Titles and playoff results count as soon as they're decided.
+    if (se.titles?.division) s.divisionTitles += 1;
+    if (se.titles?.topSeed) s.topSeeds += 1;
+    const p = se.playoffs;
+    if (!p) continue;
+    if (p.inHunt) s.huntSeasons += 1;
+    if (p.qualified) s.playoffTrips += 1;
+    if (p.conferenceChampion) s.conferenceChamps += 1;
+    if (p.leagueChampion) s.leagueChamps += 1;
+    if (p.leagueChampion && p.playoffWins >= PLAYOFF_GAMES) s.perfectPostseasons += 1;
+    if (p.leagueChampion && se.titles?.bestRecord) s.completeSeasons += 1;
+    const out = p.afterOut;
+    if (se.finished && out && out.wins > out.losses && out.wins + out.losses >= FINISHING_STRONG_MIN_GAMES) s.finishingStrong += 1;
   }
   return s;
 }

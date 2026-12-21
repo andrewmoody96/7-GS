@@ -8,7 +8,7 @@ import { createQueryClient } from '../app/queries';
 import { AppProviders } from '../app/routes';
 import { evaluateAchievements, type Theme } from '@7gs/rules';
 import { applyTheme } from '../vocab';
-import { ChangesScreen, ManagementScreen, RotationScreen, TeamScreen } from './Team';
+import { ChangesScreen, ManagementScreen, RotationScreen, TasksScreen, TeamScreen } from './Team';
 import { StandingsScreen } from './LeagueStandings';
 
 function renderAt(path: string, theme: Theme) {
@@ -20,6 +20,7 @@ function renderAt(path: string, theme: Theme) {
         <Routes>
           <Route path="/team" element={<TeamScreen />} />
           <Route path="/team/management" element={<ManagementScreen />} />
+          <Route path="/team/tasks" element={<TasksScreen />} />
           <Route path="/team/rotation" element={<RotationScreen />} />
           <Route path="/team/settings/changes" element={<ChangesScreen />} />
           <Route path="/team/standings" element={<StandingsScreen />} />
@@ -33,11 +34,11 @@ function renderAt(path: string, theme: Theme) {
 afterEach(() => applyTheme('baseball'));
 
 describe('Team', () => {
-  it('shows three buttons: Management, Team History and Settings', async () => {
+  it('shows Management, Playoffs (a 2.0 season), Team History and Settings', async () => {
     renderAt('/team', 'baseball');
     const nav = await screen.findByRole('navigation', { name: 'Team' });
     const titles = [...nav.querySelectorAll('strong')].map((el) => el.textContent);
-    expect(titles).toEqual(['Management', 'Team History', 'Settings']);
+    expect(titles).toEqual(['Management', 'Playoffs', 'Team History', 'Settings']);
   });
 
   it.each(['basketball', 'hockey'] as const)('calls it Coaching in %s', async (theme) => {
@@ -46,11 +47,24 @@ describe('Team', () => {
     expect(nav.querySelector('strong')?.textContent).toBe('Coaching');
   });
 
-  it('opens a page with This Week, Default Lineups and Injuries', async () => {
+  it('opens a page with Tasks, This Week, Default Lineups and Injuries', async () => {
     renderAt('/team/management', 'hockey');
     expect(screen.getByRole('heading', { name: 'Coaching' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Coaching' });
-    expect([...nav.querySelectorAll('strong')].map((el) => el.textContent)).toEqual(['This Week', 'Default Lineups', 'Injuries']);
+    expect([...nav.querySelectorAll('strong')].map((el) => el.textContent)).toEqual(['Tasks', 'This Week', 'Default Lineups', 'Injuries']);
+  });
+
+  it('edits a task’s runs from Management → Tasks', async () => {
+    const user = userEvent.setup();
+    const { api } = renderAt('/team/tasks', 'baseball');
+    const before = (await api.call('listTasks', {})).tasks.find((t) => t.status === 'active' && t.points < 4)!;
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${before.name}`) }));
+    await user.click(await screen.findByRole('button', { name: 'Increase Worth' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => {
+      const after = (await api.call('listTasks', {})).tasks.find((t) => t.id === before.id)!;
+      expect(after.points).toBe(before.points + 1);
+    });
   });
 
   it('leads back through Coaching from Default Lineups', () => {
@@ -128,18 +142,15 @@ describe('What’s changed', () => {
   it('shows three tiles: this version, the one before, and everything since the last major release', () => {
     renderAt('/team/settings/changes', 'baseball');
     const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(titles).toEqual(['v1.4.7-beta', 'v1.3.7-beta', 'Since the last major release']);
+    expect(titles).toEqual(['v2.0.0-beta', 'v1.4.7-beta', 'Since the last major release']);
     expect(screen.getByText('Current version')).toBeInTheDocument();
     expect(screen.getByText('Previous version')).toBeInTheDocument();
-    expect(screen.getByText('Since v0.11.2026_beta')).toBeInTheDocument();
-    // The current tile is the 2.0 heads-up; the previous one lists its fixes, newest first.
+    expect(screen.getByText('Since v1.1.0-beta')).toBeInTheDocument();
+    // The current tile is 2.0; the previous one is the 2.0 heads-up with its fixes, newest first.
+    expect(screen.getByText('Playoffs')).toBeInTheDocument();
     expect(screen.getByText('Playoffs arrive Sunday, December 20 (v2.0)')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.7-beta fixes')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.5-beta fixes')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.4-beta fixes')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.3-beta fixes')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.2-beta fixes')).toBeInTheDocument();
-    expect(screen.getByText('v1.3.1-beta fixes')).toBeInTheDocument();
+    expect(screen.getByText('v1.4.6-beta fixes')).toBeInTheDocument();
+    expect(screen.getByText('v1.4.1-beta fixes')).toBeInTheDocument();
   });
 });
 

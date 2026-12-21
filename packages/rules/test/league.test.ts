@@ -6,6 +6,7 @@ import {
   leagueRounds,
   LEAGUE_SIZE,
   leagueSeedFor,
+  REGULAR_SERIES,
   scheduledOpponent,
   seasonAlignment,
   seasonSchedule,
@@ -116,11 +117,77 @@ describe('the whole league’s schedule', () => {
       }
     }
   });
+
+  it('gives a 2.0 season 9 weeks: 4 division rivals, 3 from the conference, 2 from the other', () => {
+    const from = { season: 1, fromSeries: 1 };
+    for (const seed of seeds) {
+      for (let season = 1; season <= 3; season++) {
+        const rounds = leagueRounds(seed, season, from)!;
+        expect(rounds).toHaveLength(REGULAR_SERIES);
+        const a = seasonAlignment(seed, season);
+        const schedule = seasonSchedule(seed, season, from);
+        const opponents = Array.from({ length: 30 }, () => [] as number[]);
+        rounds.forEach((partner, week) => {
+          expect(partner[YOU]).toBe(schedule[week]!.slot);
+          partner.forEach((p, t) => {
+            expect(partner[p]).toBe(t);
+            opponents[t]!.push(p);
+          });
+        });
+        const threeOther = [0, 0];
+        opponents.forEach((list, t) => {
+          expect(new Set(list).size).toBe(REGULAR_SERIES);
+          expect(list.filter((o) => a.divisionOf(o) === a.divisionOf(t)).length).toBe(4);
+          const other = list.filter((o) => a.conferenceOf(o) !== a.conferenceOf(t)).length;
+          expect([2, 3]).toContain(other);
+          if (other === 3) threeOther[a.conferenceOf(t)]!++;
+        });
+        // Over 9 weeks a 15-team conference plays an odd number of games against the other: one team plays 3.
+        expect(threeOther).toEqual([1, 1]);
+      }
+    }
+  });
+
+  it('keeps a converted season’s weeks already played, then draws the rest without repeats', () => {
+    for (const seed of seeds) {
+      for (const fromSeries of [2, 4, 7]) {
+        const from = { season: 2, fromSeries };
+        const rounds = leagueRounds(seed, 2, from)!;
+        expect(rounds).toHaveLength(REGULAR_SERIES);
+        expect(rounds.slice(0, fromSeries - 1)).toEqual(leagueRounds(seed, 2)!.slice(0, fromSeries - 1));
+        const schedule = seasonSchedule(seed, 2, from);
+        const opponents = Array.from({ length: 30 }, () => [] as number[]);
+        rounds.forEach((partner, week) => {
+          expect(partner[YOU]).toBe(schedule[week]!.slot);
+          partner.forEach((p, t) => {
+            expect(partner[p]).toBe(t);
+            opponents[t]!.push(p);
+          });
+        });
+        for (const list of opponents) expect(new Set(list).size).toBe(REGULAR_SERIES);
+      }
+    }
+  });
 });
 
 describe('standings', () => {
   const allGames = (result: (i: number) => 'W' | 'L' | null): StandingsGame[] =>
     Array.from({ length: 84 }, (_, i) => ({ seriesNumber: Math.floor(i / 7) + 1, gameNumber: (i % 7) + 1, result: result(i), margin: result(i) === 'W' ? 2 : -2 }));
+
+  it('gives a 2.0 season’s Head Start make-up games too, and everyone 63 plus those by the end', () => {
+    const seed = seeds[1]!;
+    const from = { season: 1, fromSeries: 1 };
+    const headStart: StandingsGame[] = Array.from({ length: 4 }, (_, i) => ({ seriesNumber: 0, gameNumber: i + 4, result: 'W', margin: 3 }));
+    const regular = allGames((i) => (i % 2 ? 'W' : 'L')).slice(0, 63);
+    const mid = seasonStandings(seed, 1, [...headStart, ...regular.slice(0, 10)], 10, 4, from).league;
+    for (const r of mid) expect(r.wins + r.losses).toBe(14);
+    const done = seasonStandings(seed, 1, [...headStart, ...regular], 63, 4, from);
+    expect(done.complete).toBe(true);
+    for (const r of done.league) expect(r.wins + r.losses).toBe(67);
+    const withoutHeadStart = seasonStandings(seed, 1, regular, 63, 0, from).league;
+    const division = (rows: typeof withoutHeadStart) => rows.map((r) => [r.team, r.divWins, r.divLosses, r.conferenceWins, r.conferenceLosses]).sort((x, y) => x[0]! - y[0]!);
+    expect(division(done.league)).toEqual(division(withoutHeadStart));
+  });
 
   it('counts the player’s real games and everyone’s 84 by the end', () => {
     const seed = seeds[0]!;

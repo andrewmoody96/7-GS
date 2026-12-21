@@ -15,14 +15,14 @@ describe('release notes', () => {
     // 1.1 recaps everything since launch, so nobody gets notes older than it.
     expect(RELEASES.find((r) => r.recap)).toMatchObject({ id: '1.1.0', version: '1.1.0-beta' });
     // At most three at a time, newest first.
-    expect(unseenReleases(null).map((r) => r.id)).toEqual(['1.4.0', '1.3.0', '1.2.0']);
+    expect(unseenReleases(null).map((r) => r.id)).toEqual(['2.0.0', '1.4.0', '1.3.0']);
     expect(unseenReleases('some-old-id-we-no-longer-list')).toEqual(unseenReleases(null));
-    expect(unseenReleases('2026-11-guided-setup').map((r) => r.id)).toEqual(['1.4.0', '1.3.0', '1.2.0']);
+    expect(unseenReleases('2026-11-guided-setup').map((r) => r.id)).toEqual(['2.0.0', '1.4.0', '1.3.0']);
     // Someone who saw 1.2 gets 1.3 and 1.4; someone who saw 1.3, just 1.4.
-    expect(unseenReleases('1.2.0').map((r) => r.id)).toEqual(['1.4.0', '1.3.0']);
-    expect(unseenReleases('1.3.0').map((r) => r.id)).toEqual(['1.4.0']);
+    expect(unseenReleases('1.2.0').map((r) => r.id)).toEqual(['2.0.0', '1.4.0', '1.3.0']);
+    expect(unseenReleases('1.3.0').map((r) => r.id)).toEqual(['2.0.0', '1.4.0']);
     // Only three fit, so the 1.1 recap drops off once three newer releases are out.
-    expect(unseenReleases('1.0.0').map((r) => r.id)).toEqual(['1.4.0', '1.3.0', '1.2.0']);
+    expect(unseenReleases('1.0.0').map((r) => r.id)).toEqual(['2.0.0', '1.4.0', '1.3.0']);
   });
 
   it('keeps the version number in step with the newest release', () => {

@@ -1,7 +1,7 @@
-// Standings and titles (rules seasonStandings, GAME_DESIGN §8): the player's real games
-// against their league's season, with the other 29 teams' games simulated from the season's
-// strengths. No playoffs: first in the division or the league when the season ends is the
-// title.
+// Standings and titles (rules seasonStandings, GAME_DESIGN §8 and §8a): the player's real
+// games against their league's season, with the other 29 teams' games simulated from the
+// season's strengths. A 2.0 season's standings are its 9 regular-season weeks, marked for
+// the race from week 6; titles go to the best records when the regular season ends.
 
 import type { StandingsDto, StandingsRowDto } from '@7gs/contracts';
 import {
@@ -11,6 +11,7 @@ import {
   CONFERENCE_ABBREVIATIONS,
   CONFERENCE_NAMES,
   leagueSeedFor,
+  REGULAR_GAMES,
   scoreline,
   seasonStandings,
   SERIES_PER_SEASON,
@@ -23,11 +24,12 @@ import { and, between, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { games, series, users, type SeasonRow, type UserRow } from '../db/schema';
 import { ensureLeague, type LeagueTeamRow } from './league';
+import { isPlayoffSeason, playoffsFromOf } from './playoffs';
 
 const SEASON_DAYS = SERIES_PER_SEASON * 7;
 
 /** The player's final games in a season's Head Start and 12 series, as standings count them. */
-async function standingsGames(tx: Db, seasonId: string): Promise<StandingsGame[]> {
+export async function standingsGames(tx: Db, seasonId: string): Promise<StandingsGame[]> {
   const rows = await tx
     .select({
       seriesNumber: series.number,
@@ -63,14 +65,27 @@ export function daysSettled(
   };
 }
 
-export async function computeStandings(tx: Db, user: Pick<UserRow, 'id' | 'finalizedThrough'>, season: SeasonRow): Promise<SeasonStandings> {
+export async function computeStandings(tx: Db, user: UserRow, season: SeasonRow): Promise<SeasonStandings> {
   const days = daysSettled(user, season);
-  return seasonStandings(leagueSeedFor(user.id), season.number, await standingsGames(tx, season.id), days.season, days.headStart);
+  const from = playoffsFromOf(user);
+  const playoffs = isPlayoffSeason(user, season.number);
+  return seasonStandings(
+    leagueSeedFor(user.id),
+    season.number,
+    await standingsGames(tx, season.id),
+    playoffs ? Math.min(days.season, REGULAR_GAMES) : days.season,
+    days.headStart,
+    from,
+  );
 }
 
-/** A finished season's titles (null while it's still being played). */
+/**
+ * A season's titles once its regular season is over (null until then): the end of the
+ * season in 1.x, week 9 in 2.0. Best record in the division, the conference (Top Seed) and
+ * the league (Best Record).
+ */
 export async function seasonTitles(tx: Db, season: SeasonRow): Promise<{ division: boolean; conference: boolean; league: boolean } | null> {
-  if (season.status !== 'offseason' && season.status !== 'complete') return null;
+  if (season.status === 'upcoming') return null;
   const [user] = await tx.select().from(users).where(eq(users.id, season.userId));
   if (!user) return null;
   return (await computeStandings(tx, user, season)).titles;
@@ -95,6 +110,7 @@ export async function standingsView(tx: Db, user: UserRow, season: SeasonRow): P
       conferenceWins: r.conferenceWins,
       conferenceLosses: r.conferenceLosses,
       runDiff: r.runDiff,
+      mark: r.mark,
     };
   };
   const myConference = s.alignment.conferenceOf(YOU);
@@ -103,6 +119,7 @@ export async function standingsView(tx: Db, user: UserRow, season: SeasonRow): P
     seasonId: season.id,
     seasonNumber: season.number,
     complete: s.complete,
+    format: isPlayoffSeason(user, season.number) ? 'playoffs' : 'classic',
     titles: s.titles,
     conferences: [0, 1].map((lg) => ({
       name: CONFERENCE_NAMES[lg]!,

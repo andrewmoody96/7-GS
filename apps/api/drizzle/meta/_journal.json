@@ -162,6 +162,20 @@
       "when": 1796969977121,
       "tag": "0022_scorers_review",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797365624105,
+      "tag": "0023_playoffs",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797429476431,
+      "tag": "0024_off_day",
+      "breakpoints": true
     }
   ]
 }

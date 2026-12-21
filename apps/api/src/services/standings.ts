@@ -6,6 +6,7 @@ import {
   currentWinStreak,
   HEAD_START_SERIES,
   isIronMan,
+  isNoDecisionDetail,
   longestWinStreak,
   scoreline,
   seasonRecord,
@@ -30,9 +31,9 @@ import {
 } from '../db/schema';
 import { grantIronManRainout, grantSeriesBonusToken } from './allowances';
 
-/** A final with no decision: a suspended game that couldn't be resumed (GAME_DESIGN §7). */
+/** A final with no decision: a suspended game that couldn't be resumed (GAME_DESIGN §7), or an off day. */
 export function isNoDecision(g: Pick<GameRow, 'status' | 'resultDetail'>): boolean {
-  return g.status === 'final' && g.resultDetail === 'suspended';
+  return g.status === 'final' && isNoDecisionDetail(g.resultDetail);
 }
 
 export function seriesGameStates(rows: readonly GameRow[]): SeriesGameState[] {
@@ -48,6 +49,7 @@ export function seriesGameStates(rows: readonly GameRow[]): SeriesGameState[] {
       suspended: g.suspended,
       result,
       noDecision: isNoDecision(g),
+      off: g.status === 'final' && g.resultDetail === 'off',
       runDiff: (() => {
         if (result === null) return 0;
         const line = scoreline({ result, resultDetail: g.resultDetail, runs: g.runs, threshold: g.threshold ?? 1 });

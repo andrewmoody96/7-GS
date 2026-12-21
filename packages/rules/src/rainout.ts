@@ -12,6 +12,8 @@ export interface RainoutGame {
   postponed: boolean;
   /** True once this game has been suspended and moved to resume on another day. */
   suspended?: boolean;
+  /** 2.0: the player's off day. No makeup lands on it. */
+  off?: boolean;
   status: GameStatus;
   lockedAt: Date | string | null;
 }
@@ -53,7 +55,7 @@ export function rainoutOptions(input: RainoutInput): RainoutOptions {
 
   const seriesEnd = addDays(startOfWeek(game.scheduledDate), SERIES_LENGTH - 1);
   const hostsMakeup = new Set(
-    seriesGames.filter((g) => (g.postponed || g.suspended) && g.id !== game.id).map((g) => g.playedDate),
+    seriesGames.filter((g) => ((g.postponed || g.suspended) && g.id !== game.id) || g.off === true).map((g) => g.playedDate),
   );
 
   const makeupDates: LocalDate[] = [];

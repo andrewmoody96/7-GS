@@ -762,3 +762,48 @@ code {
 .badge--photo {
   display: block;
 }
+
+/* ── Help: a (?) beside a heading that opens an explainer sheet ─────────── */
+
+.helpbtn {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  vertical-align: -4px;
+  cursor: pointer;
+}
+
+/* A bigger tap target than the icon. */
+.helpbtn::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+
+.helpbtn:hover {
+  color: var(--text);
+}
+
+.helpbtn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.helpsheet {
+  display: grid;
+  gap: 12px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.helpsheet strong {
+  font-weight: 700;
+}

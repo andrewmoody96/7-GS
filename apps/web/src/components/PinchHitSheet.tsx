@@ -1,12 +1,12 @@
 import type { GameDto, TaskDto } from '@7gs/contracts';
 import { LIMITS } from '@7gs/rules';
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { useAddPinchHitter, useCreateTask, useMeQuery, useTasksQuery } from '../app/queries';
+import { useAddPinchHitter, useAddToBench, useCreateTask, useMeQuery, useTasksQuery } from '../app/queries';
 import { useNotify } from '../app/toast';
 import { weekdayLong } from '../lib/format';
-import { addMath, benchOf } from '../lib/game';
+import { addMath, benchOf, isOffDay } from '../lib/game';
 import { vocab } from '../vocab';
-import { Stepper, Switch } from './Controls';
+import { benchHint, LineupOrBench, Stepper, Switch } from './Controls';
 import { IconArrowRight, IconPlus } from './icons';
 import { Sheet } from './Sheet';
 
@@ -124,32 +124,42 @@ interface PinchHitSheetProps {
   onClose: () => void;
   /** Preselect a task, e.g. a bench task being made a must-hit. */
   initialTaskId?: string | null;
+  /** Open on Lineup (the default) or on Bench. */
+  initialRole?: 'lineup' | 'bench';
 }
 
 /** Pick a pinch hitter (any active roster task, or promote a bench task) and see the raise first. */
-export function PinchHitSheet({ game, open, onClose, initialTaskId = null }: PinchHitSheetProps) {
+export function PinchHitSheet({ game, open, onClose, initialTaskId = null, initialRole = 'lineup' }: PinchHitSheetProps) {
   const tasks = useTasksQuery();
   const add = useAddPinchHitter();
+  const addBench = useAddToBench();
   const notify = useNotify();
   const me = useMeQuery();
   const [taskId, setTaskId] = useState<string | null>(initialTaskId);
   const [mustHit, setMustHit] = useState(true);
+  const [role, setRole] = useState<'lineup' | 'bench'>('lineup');
 
   useEffect(() => {
     if (open) {
       setTaskId(initialTaskId);
       setMustHit(true);
+      setRole(initialRole);
     }
-  }, [open, initialTaskId]);
+  }, [open, initialTaskId, initialRole]);
 
   const candidates = pinchHitCandidates(game, tasks.data ?? []);
   const selected = candidates.find((c) => c.taskId === taskId) ?? null;
   const bench = candidates.filter((c) => c.onBench);
   const roster = candidates.filter((c) => !c.onBench);
   const promoting = initialTaskId !== null && selected?.onBench === true && selected.taskId === initialTaskId;
+  // The off day: anything added plays it after all, as a must-hit.
+  const off = isOffDay(game);
+  // Onto the bench instead: roster tasks only, and runs to win doesn't move.
+  const toBench = !promoting && !off && role === 'bench';
+  const pending = add.isPending || addBench.isPending;
   // A task added to today is always a must-hit; for a later day it's the user's choice.
   const laterDay = me.data ? game.playedDate > me.data.today : false;
-  const canChoose = laterDay && !promoting;
+  const canChoose = laterDay && !promoting && !toBench && !off;
   const required = canChoose ? mustHit : true;
 
   const group = (title: string, list: Candidate[]) =>
@@ -189,45 +199,69 @@ export function PinchHitSheet({ game, open, onClose, initialTaskId = null }: Pin
           <button
             type="button"
             className="btn btn--primary"
-            disabled={!selected || add.isPending}
+            disabled={!selected || (toBench && selected.onBench) || pending}
             onClick={() => {
               if (!selected) return;
+              if (toBench) {
+                addBench.mutate(
+                  { gameId: game.id, taskId: selected.taskId },
+                  {
+                    onSuccess: () => {
+                      notify(`${selected.name} is on the ${vocab.term.bench.toLowerCase()}.`, 'success');
+                      onClose();
+                    },
+                  },
+                );
+                return;
+              }
               add.mutate(
                 { gameId: game.id, taskId: selected.taskId, required },
                 {
                   onSuccess: (updated) => {
                     const message = required ? vocab.pinchHit.done : vocab.pinchHit.doneOptional;
-                    notify(message(selected.name, updated.threshold), 'success');
+                    notify(
+                      off ? `${vocab.rest.played} ${vocab.terms.threshold} is ${updated.threshold}.` : message(selected.name, updated.threshold),
+                      'success',
+                    );
                     onClose();
                   },
                 },
               );
             }}
           >
-            {promoting ? vocab.pinchHit.makeMustHit : vocab.pinchHit.confirm}
+            {promoting ? vocab.pinchHit.makeMustHit : toBench ? vocab.week.addToBench : vocab.pinchHit.confirm}
           </button>
         </div>
       }
     >
-      <p className="lede">{canChoose ? vocab.pinchHit.explainerLater : vocab.pinchHit.explainer}</p>
+      {promoting || off ? null : <LineupOrBench value={role} onChange={setRole} name={`ph-role-${game.id}`} />}
+      <p className="lede">
+        {off
+          ? `${vocab.rest.playLede} Everything you add is a ${vocab.term.required.toLowerCase()}, and ${vocab.terms.threshold.toLowerCase()} is what they add up to.`
+          : toBench
+            ? `${benchHint()} ${vocab.terms.threshold} stays ${game.threshold}.`
+            : canChoose
+              ? vocab.pinchHit.explainerLater
+              : vocab.pinchHit.explainer}
+      </p>
       {canChoose ? (
         <div className="field musthit-choice">
           <Switch label={vocab.pinchHit.mustHitSwitch} checked={mustHit} onChange={setMustHit} />
           <p className="field__hint">{mustHit ? vocab.pinchHit.mustHitOn : vocab.pinchHit.mustHitOff}</p>
         </div>
       ) : null}
-      {selected ? (
+      {toBench ? null : selected ? (
         <PinchHitMath game={game} add={{ taskId: selected.taskId, points: selected.points, required }} />
       ) : (
         <p className="phmath phmath--empty">
-          {vocab.terms.threshold} {game.threshold} · pick a {vocab.terms.task.toLowerCase()} to see the raise
+          {vocab.terms.threshold} {off ? 0 : game.threshold} · pick a {vocab.terms.task.toLowerCase()} to see the raise
         </p>
       )}
       {tasks.isPending ? <p className="loading-line">Loading your tasks…</p> : null}
       {!tasks.isPending && candidates.length === 0 ? <p className="empty-line">{vocab.pinchHit.none}</p> : null}
       {promoting ? null : (
         <>
-          {group(vocab.pinchHit.fromBench, bench)}
+          {toBench ? null : group(vocab.pinchHit.fromBench, bench)}
           {group(vocab.pinchHit.fromRoster, roster)}
           <NewTaskInline onCreated={setTaskId} />
         </>

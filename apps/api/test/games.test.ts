@@ -424,6 +424,8 @@ describe('adding to the bench', () => {
       body: { outEntryId: entry(game, 'Read').id, inEntryId: entry(added, 'Yoga').id },
     });
     expect(entry(subbed, 'Yoga')).toMatchObject({ role: 'lineup', required: false });
+    // A 2-run task in for a 1-run task: runs to win goes up by the difference.
+    expect(subbed.threshold).toBe(game.threshold + 1);
 
     t.at('2026-10-06', '00:01', CHICAGO);
     const walk = await t.ok('createTask', { token, body: { name: 'Stretch more' } });
@@ -434,6 +436,35 @@ describe('adding to the bench', () => {
 });
 
 describe('substitutions', () => {
+  it('opens subs once the week has started, before the day’s own first pitch, and runs to win follows the swap', async () => {
+    const { t, token, ids } = await setup();
+    const deep = await t.ok('createTask', { token, body: { name: 'Deep work', points: 3 } });
+    await t.ok('putStarter', {
+      token,
+      params: { weekday: 2 },
+      body: {
+        name: 'Work Day',
+        threshold: 3,
+        minTasks: null,
+        lockTime: null,
+        lineup: [{ taskId: deep.id, position: 1, required: false }],
+        bench: [{ taskId: ids.Walk!, position: 1 }],
+      },
+    });
+    const monday = await mondayGame(t, token, '09:00');
+    await t.ok('lockGame', { token, params: { gameId: monday.id } }); // the week's first pitch
+
+    t.at('2026-10-06', '08:00', CHICAGO);
+    const [tuesday] = (await t.ok('getToday', { token })).games;
+    expect(tuesday).toMatchObject({ lockedAt: null, editPolicy: 'additions_only' });
+    const body = { outEntryId: entry(tuesday!, 'Deep work').id, inEntryId: entry(tuesday!, 'Walk').id };
+    const subbed = await t.ok('substitute', { token, params: { gameId: tuesday!.id }, body });
+    expect(entry(subbed, 'Walk')).toMatchObject({ role: 'lineup', position: 1 });
+    expect(entry(subbed, 'Deep work').role).toBe('subbed_out');
+    // A 1-run task in for a 3-run task: runs to win drops by 2, so the day stays winnable.
+    expect(subbed.threshold).toBe(Math.max(1, tuesday!.threshold - 2));
+  });
+
   it('swaps a bench task in for a non-required one after first pitch', async () => {
     const { t, token } = await setup();
     const game = await mondayGame(t, token, '09:00');
@@ -454,6 +485,7 @@ describe('substitutions', () => {
       ['Read', 'subbed_out', 2],
     ]);
     expect(entry(subbed, 'Walk').subbedInAt).toBe('2026-10-05T17:00:00.000Z');
+    expect(subbed.threshold).toBe(game.threshold); // same runs in as out
 
     expect(
       await t.fails('substitute', { token, params: { gameId: game.id }, body: { outEntryId: ids('Gym'), inEntryId: ids('Read') } }, 409),

@@ -8,18 +8,19 @@
 import type { GameDto, GameSummaryDto, LineupEntryDto, LineupPatchDto, TaskDto, WeekDto, WeekSummaryDto } from '@7gs/contracts';
 import { localDateOf, starterWarnings, weekday, weekDates, type LocalDate } from '@7gs/rules';
 import { useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useNow, useTimeZone } from '../app/hooks';
-import { useAddToBench, usePatchLineup, useTasksQuery, useWeekQuery, useWeeksQuery } from '../app/queries';
-import { useNotify } from '../app/toast';
+import { usePatchLineup, useTasksQuery, useWeekQuery, useWeeksQuery } from '../app/queries';
 import { EntryPills } from '../components/EntryPills';
+import { HelpButton } from '../components/Help';
 import { IconCheck, IconDown, IconEdit, IconLock, IconMoreHorizontal, IconPlus, IconStar, IconUp, IconX } from '../components/icons';
 import { AddFromRoster, Warnings } from '../components/LineupEditor';
 import { PinchHitSheet } from '../components/PinchHitSheet';
 import { Sheet } from '../components/Sheet';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { formatDayTime, formatMonthDay, formatRange, formatTimeOfDay, gameScore, weekdayShort } from '../lib/format';
-import { benchOf, isNoDecision, lineupOf, lineupRunsOf, pinchHitRaise } from '../lib/game';
+import { benchOf, isNoDecision, isOffDay, lineupOf, lineupRunsOf, pinchHitRaise } from '../lib/game';
+import { isPostseason, weekName } from '../lib/playoffs';
 import { vocab } from '../vocab';
 import { useTasksModal } from '../app/tasksModal';
 import { isLeaving } from '../lib/tasks';
@@ -153,12 +154,22 @@ function WeekView({
           </span>
           <div>
             <p className="weekbanner__title">
-              {w.locked ? vocab.week.lockedTitle : vocab.week.planningTitle}
+              <span>
+                {w.locked ? vocab.week.lockedTitle : vocab.week.planningTitle}
+                <HelpButton title={w.locked ? vocab.week.lockedTitle : vocab.week.planningTitle}>
+                  <p>{w.locked ? vocab.week.lockedBlurb : vocab.week.planningBlurb(firstPitchLine(w))}</p>
+                  <p>
+                    Changes here are for these days only and don’t repeat. Next week’s days open here on Friday. For a task you want
+                    every week, add it to <Link to="/team/rotation">Default Lineups</Link>.
+                  </p>
+                </HelpButton>
+              </span>
               <span className="weekbanner__range">
-                {vocab.seriesName(w.series.number)} · {formatRange(w.games[0]?.playedDate ?? w.startDate, w.endDate)}
+                {isPostseason(w.series) ? weekName(w.series) : vocab.seriesName(w.series.number)}
+                {isPostseason(w.series) ? ` · vs ${w.series.opponent.name}` : ''} ·{' '}
+                {formatRange(w.games[0]?.playedDate ?? w.startDate, w.endDate)}
               </span>
             </p>
-            <p className="weekbanner__blurb">{w.locked ? vocab.week.lockedBlurb : vocab.week.planningBlurb(firstPitchLine(w))}</p>
             {w.locked && w.lockedAt ? (
               <p className="weekbanner__fine">
                 {vocab.term.lockedAt} {formatDayTime(w.lockedAt, timeZone)}
@@ -200,6 +211,7 @@ function DayBadge({ day, today }: { day: DayInfo; today: LocalDate }) {
     );
   }
   const game = games.find((g) => g.status !== 'final') ?? games[games.length - 1]!;
+  if (isOffDay(game)) return <span className="wkbadge wkbadge--quiet">{vocab.terms.offDayShort}</span>;
   if (game.status === 'final') {
     if (isNoDecision(game)) return <span className="wkbadge wkbadge--quiet">{vocab.terms.noDecisionShort}</span>;
     const win = game.result === 'W';
@@ -242,7 +254,9 @@ function DayTab({
   const { date, games, moved } = day;
   const first = games[0];
   const title = first
-    ? first.starterName
+    ? isOffDay(first)
+      ? vocab.terms.offDay
+      : first.starterName
     : moved[0]
       ? `${vocab.gameLabel(moved[0].gameNumber)} → ${weekdayShort(moved[0].playedDate)}`
       : 'No game';
@@ -251,7 +265,9 @@ function DayTab({
     const lineup = games.flatMap(lineupOf);
     const must = lineup.filter((e) => e.required).length;
     sub =
-      first.editPolicy === 'free'
+      isOffDay(first)
+        ? vocab.terms.noDecision
+        : first.editPolicy === 'free'
         ? `${lineup.length} ${lineup.length === 1 ? 'task' : 'tasks'} · ${must} ${vocab.term.required.toLowerCase()}${must === 1 ? '' : 's'}`
         : games.map((g) => vocab.gameLabel(g.gameNumber)).join(' & ');
   }
@@ -297,7 +313,7 @@ function DayPanel({ day, today, roster }: { day: DayInfo; today: LocalDate; rost
         </div>
       ) : null}
       {games.map((g) => (
-        <DayGame key={g.id} game={g} isToday={date === today} roster={roster} />
+        <DayGame key={g.id} game={g} isToday={date === today} canPlayOff={date >= today} roster={roster} />
       ))}
     </div>
   );
@@ -322,7 +338,50 @@ function swap<T>(list: readonly T[], from: number, to: number): T[] {
   return next;
 }
 
-function DayGame({ game, isToday, roster }: { game: GameDto; isToday: boolean; roster: TaskDto[] }) {
+function DayGame({
+  game,
+  isToday,
+  canPlayOff,
+  roster,
+}: {
+  game: GameDto;
+  isToday: boolean;
+  canPlayOff: boolean;
+  roster: TaskDto[];
+}) {
+  if (isOffDay(game)) return <OffDayGame game={game} isToday={isToday} canPlay={canPlayOff} />;
+  return <PlayedDayGame game={game} isToday={isToday} roster={roster} />;
+}
+
+/** The week's off day: nothing to plan, unless you decide to play it after all. */
+function OffDayGame({ game, isToday, canPlay }: { game: GameDto; isToday: boolean; canPlay: boolean }) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <article className="wkg wkg--off" aria-label={`${vocab.gameLabel(game.gameNumber)}: ${vocab.terms.offDay}`}>
+      <header className="wkg__head">
+        <div className="wkg__who">
+          <p className="wkg__kicker">
+            {weekdayShort(game.playedDate)} · {formatMonthDay(game.playedDate)} · {vocab.gameLabel(game.gameNumber)}
+            {isToday ? <span className="tag tag--today">Today</span> : null}
+          </p>
+          <h2 className="wkg__title">{vocab.terms.offDay}</h2>
+          <GameStatusLine game={game} />
+        </div>
+      </header>
+      <p className="fine">{vocab.rest.blurb}</p>
+      {canPlay ? (
+        <div className="wkg__actions">
+          <button type="button" className="btn btn--small" onClick={() => setAdding(true)}>
+            <IconPlus width={16} height={16} /> {vocab.rest.playAction}
+          </button>
+          <PinchHitSheet game={game} open={adding} onClose={() => setAdding(false)} />
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+function PlayedDayGame({ game, isToday, roster }: { game: GameDto; isToday: boolean; roster: TaskDto[] }) {
   const [pinch, setPinch] = useState<{ taskId: string | null } | null>(null);
   const [benchOpen, setBenchOpen] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -592,8 +651,16 @@ function DayGame({ game, isToday, roster }: { game: GameDto; isToday: boolean; r
       ) : null}
       {policy === 'additions_only' ? (
         <>
-          <PinchHitSheet game={game} open={pinch !== null} initialTaskId={pinch?.taskId ?? null} onClose={() => setPinch(null)} />
-          <AddToBenchSheet game={game} roster={roster} open={benchOpen} onClose={() => setBenchOpen(false)} />
+          <PinchHitSheet
+            game={game}
+            open={pinch !== null || benchOpen}
+            initialTaskId={pinch?.taskId ?? null}
+            initialRole={benchOpen ? 'bench' : 'lineup'}
+            onClose={() => {
+              setPinch(null);
+              setBenchOpen(false);
+            }}
+          />
         </>
       ) : null}
     </article>
@@ -671,6 +738,13 @@ function RowMenu({
 
 function GameStatusLine({ game }: { game: GameDto }) {
   if (game.status === 'final') {
+    if (isOffDay(game)) {
+      return (
+        <p className="wkg__status wkg__status--nd">
+          {vocab.terms.offDayShort} · {vocab.terms.noDecision}
+        </p>
+      );
+    }
     if (isNoDecision(game)) {
       return (
         <p className="wkg__status wkg__status--nd">
@@ -688,70 +762,4 @@ function GameStatusLine({ game }: { game: GameDto }) {
   }
   if (game.status === 'live') return <p className="wkg__status wkg__status--live">{vocab.gameStatus.live}</p>;
   return null;
-}
-
-function AddToBenchSheet({ game, roster, open, onClose }: { game: GameDto; roster: TaskDto[]; open: boolean; onClose: () => void }) {
-  const add = useAddToBench();
-  const notify = useNotify();
-  const [taskId, setTaskId] = useState<string | null>(null);
-  const inGame = new Set(game.entries.map((e) => e.taskId));
-  const addable = roster.filter((t) => t.status === 'active' && !inGame.has(t.id));
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      kicker={`${vocab.gameLabel(game.gameNumber)} · ${weekdayShort(game.playedDate)} · ${game.starterName}`}
-      title={vocab.week.addToBench}
-      footer={
-        <div className="actions">
-          <button type="button" className="btn btn--quiet" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={!taskId || add.isPending}
-            onClick={() => {
-              const task = addable.find((t) => t.id === taskId);
-              if (!task) return;
-              add.mutate(
-                { gameId: game.id, taskId: task.id },
-                {
-                  onSuccess: () => {
-                    notify(`${task.name} is on the ${vocab.term.bench.toLowerCase()}.`, 'success');
-                    setTaskId(null);
-                    onClose();
-                  },
-                },
-              );
-            }}
-          >
-            Add
-          </button>
-        </div>
-      }
-    >
-      <p className="lede">
-        Bench work is optional. It only counts once subbed in for a task that isn’t a {vocab.term.required.toLowerCase()}, so{' '}
-        {vocab.terms.threshold.toLowerCase()} doesn’t change.
-      </p>
-      {addable.length === 0 ? (
-        <p className="empty-line">Every active task is already in this game.</p>
-      ) : (
-        <fieldset className="radios">
-          <legend className="sr-only">Task</legend>
-          {addable.map((t) => (
-            <label key={t.id} className="radio">
-              <input type="radio" name={`bench-${game.id}`} checked={taskId === t.id} onChange={() => setTaskId(t.id)} />
-              <span className="radio__label">
-                {t.name}
-                <span className="pill pill--runs">{vocab.runs(t.points)}</span>
-                {t.kind === 'one_off' ? <span className="pill pill--oneoff">{vocab.taskKind.one_off}</span> : null}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-    </Sheet>
-  );
 }

@@ -62,6 +62,7 @@ describe('mock backend seeds', () => {
     for (const game of today.games) await api.call('getGame', { params: { gameId: game.id } });
     if (series) await api.call('getSeries', { params: { seriesId: series.id } });
     if (season) await api.call('getSeason', { params: { seasonId: season.id } });
+    if (season) await api.call('getBracket', { params: { seasonId: season.id } });
   });
 
   it('deletes the signed-in account after the email is typed to confirm', async () => {
@@ -314,6 +315,8 @@ describe('mock backend game day', () => {
     expect(after.entries.find((e) => e.id === walk.id)?.role).toBe('subbed_out');
     expect(after.entries.find((e) => e.id === bench.id)).toMatchObject({ role: 'lineup', position: walk.position });
     expect(after.entries.find((e) => e.id === bench.id)?.subbedInAt).not.toBeNull();
+    // Runs to win follows the swap.
+    expect(after.threshold).toBe(Math.max(1, game.threshold + bench.points - walk.points));
   });
 
   it('adds any roster task to today’s bench, even after first pitch', async () => {
@@ -803,8 +806,98 @@ describe("mock backend Scorer's review", () => {
   });
 });
 
+describe('mock backend 2.0 playoffs', () => {
+  it('plays the demo as a 2.0 season: week 10 is a seeded Conference Semifinal', async () => {
+    const { api } = setup('midseason');
+    const series = (await api.call('getCurrentSeries'))!;
+    expect(series).toMatchObject({ number: 10, kind: 'playoff', round: 'semifinal' });
+    expect(series.yourSeed! + series.opponentSeed!).toBe(5);
+    const season = (await api.call('getCurrentSeason'))!;
+    expect(season.format).toBe('playoffs');
+    expect(season.playoffs).toMatchObject({ qualified: true, seed: series.yourSeed, outIn: null });
+    expect(season.titles).not.toBeNull();
+    const standings = await api.call('getStandings', { params: { seasonId: season.id } });
+    expect(standings).toMatchObject({ format: 'playoffs', complete: true });
+    expect(standings.league.find((r) => r.you)?.mark).toMatch(/[xyz]/);
+    const bracket = await api.call('getBracket', { params: { seasonId: season.id } });
+    expect(bracket.status).toBe('playoffs');
+    expect(bracket.semifinals.filter((x) => x.yours)).toHaveLength(1);
+    expect(bracket.player).toMatchObject({ qualified: true, alive: true });
+    const career = await api.call('getCareer');
+    expect(career.playoffTrips).toBe(1);
+  });
+
+  it('reads To Be Determined until last week is final for good, then follows the bracket', async () => {
+    const { api, tick } = setup('midseason');
+    const week10 = (await api.call('getCurrentSeries'))!;
+    // Friday 18:40 → Monday 08:00 of week 11; week 10's last games go final unplayed.
+    tick(2 * DAY + 13 * 3_600_000 + 20 * 60_000);
+    const monday = (await api.call('getCurrentSeries'))!;
+    expect(monday).toMatchObject({ number: 11, kind: 'undecided', round: 'conferenceFinal', opponent: { name: 'To Be Determined' } });
+    // Sunday's Scorer's review, answered with nothing: still open until noon (Rally Cap).
+    const review = (await api.call('getToday')).review;
+    if (review) await api.call('submitReview', { body: { date: review.date, entryIds: [] } });
+    expect((await api.call('getCurrentSeries'))!.kind).toBe('undecided');
+    // Noon: the Rally Cap window on Sunday's game closes, and week 11 is drawn.
+    tick(4 * 3_600_000 + 60_000);
+    const noon = (await api.call('getCurrentSeries'))!;
+    const won = (await api.call('getSeries', { params: { seriesId: week10.id } })).result === 'won';
+    expect(noon.kind).toBe(won ? 'playoff' : 'exhibition');
+    expect(noon.opponent.name).not.toBe('To Be Determined');
+  });
+});
+
 function addDaysTo(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+
+describe('mock backend off day', () => {
+  it('takes the off day from next week on, and gives the day back when it moves', async () => {
+    const { api } = setup('midseason');
+    const current = await api.call('getWeek', { params: { startDate: '2026-09-28' } });
+    const before = await api.call('getWeek', { params: { startDate: '2026-10-05' } });
+
+    const me = await api.call('updateMe', { body: { offDay: 3 } });
+    expect(me.offDay).toBe(3);
+
+    // This week has started, so it keeps all seven games.
+    const thisWeek = await api.call('getWeek', { params: { startDate: '2026-09-28' } });
+    expect(thisWeek.games.map((g) => [g.status, g.resultDetail])).toEqual(current.games.map((g) => [g.status, g.resultDetail]));
+
+    const next = await api.call('getWeek', { params: { startDate: '2026-10-05' } });
+    const wednesday = next.games.find((g) => g.playedDate === '2026-10-07')!;
+    expect(wednesday).toMatchObject({ status: 'final', result: null, resultDetail: 'off', editPolicy: 'closed', entries: [] });
+    expect(next.games.filter((g) => g.resultDetail === 'off')).toHaveLength(1);
+
+    // Moving it to Friday gives Wednesday its planned lineup back.
+    await api.call('updateMe', { body: { offDay: 5 } });
+    const moved = await api.call('getWeek', { params: { startDate: '2026-10-05' } });
+    const wed = moved.games.find((g) => g.playedDate === '2026-10-07')!;
+    expect(wed.status).toBe('scheduled');
+    expect(wed.entries.map((e) => e.taskId)).toEqual(before.games.find((g) => g.playedDate === '2026-10-07')!.entries.map((e) => e.taskId));
+    expect(moved.games.find((g) => g.playedDate === '2026-10-09')!.resultDetail).toBe('off');
+
+    await api.call('updateMe', { body: { offDay: null } });
+    const none = await api.call('getWeek', { params: { startDate: '2026-10-05' } });
+    expect(none.games.some((g) => g.resultDetail === 'off')).toBe(false);
+  });
+
+  it('plays the off day once a task is added (a must-hit), and an emptied planned off day rests again', async () => {
+    const { api } = setup('midseason');
+    await api.call('updateMe', { body: { offDay: 3 } });
+    const week = await api.call('getWeek', { params: { startDate: '2026-10-05' } });
+    const wed = week.games.find((g) => g.playedDate === '2026-10-07')!;
+    const task = week.games[0]!.entries.find((e) => e.role === 'lineup')!;
+
+    const played = await api.call('addPinchHitter', { params: { gameId: wed.id }, body: { taskId: task.taskId, required: false } });
+    expect(played).toMatchObject({ status: 'scheduled', resultDetail: null, threshold: task.points, editPolicy: 'free' });
+    expect(played.starterName).toMatch(/ \(Off Day\)$/);
+    expect(played.starterName).not.toBe('Off day (Off Day)');
+    expect(played.entries.map((e) => [e.taskId, e.required, e.role])).toEqual([[task.taskId, true, 'lineup']]);
+
+    const rested = await api.call('patchLineup', { params: { gameId: wed.id }, body: { entries: [] } });
+    expect(rested).toMatchObject({ status: 'final', resultDetail: 'off', entries: [] });
+  });
+});

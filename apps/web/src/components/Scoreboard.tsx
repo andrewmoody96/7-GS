@@ -1,5 +1,6 @@
 import type { GameDto, OpponentDto } from '@7gs/contracts';
 import type { GameEvaluation } from '@7gs/rules';
+import type { ReactNode } from 'react';
 import { formatDate, themedLine, weekdayShort } from '../lib/format';
 import { vocab } from '../vocab';
 import { OpponentBadge, TeamBadge } from './Badges';
@@ -15,13 +16,26 @@ interface ScoreboardProps {
   ev: GameEvaluation;
   /** "Doubleheader · Game 2" style note for makeup games. */
   note?: string;
+  /** 2.0 playoff seeds, shown beside both teams. */
+  seeds?: { you: number; opponent: number } | null;
+  /** The bottom row's right side: what it takes to win. */
+  projection?: ReactNode;
+}
+
+function Seed({ seed }: { seed: number | undefined }) {
+  return seed === undefined ? null : (
+    <span className="board__seed">
+      <span className="sr-only">seed </span>
+      {seed}
+    </span>
+  );
 }
 
 /**
  * Ballpark scoreboard. The opponent sits one run below your runs to win and keeps pace
  * while a must-hit is open; your score only goes up; finals never tie.
  */
-export function Scoreboard({ game, opponent, teamName, status, ev, note }: ScoreboardProps) {
+export function Scoreboard({ game, opponent, teamName, status, ev, note, seeds, projection }: ScoreboardProps) {
   const final = game.status === 'final';
   const line = themedLine({
     id: game.id,
@@ -80,6 +94,7 @@ export function Scoreboard({ game, opponent, teamName, status, ev, note }: Score
           <tr className="board__row board__row--opp">
             <th scope="row">
               {opponent ? <OpponentBadge opponent={opponent} size={42} /> : null}
+              <Seed seed={seeds?.opponent} />
               <span className="board__team">{oppName}</span>
             </th>
             <td>
@@ -90,6 +105,7 @@ export function Scoreboard({ game, opponent, teamName, status, ev, note }: Score
           <tr className="board__row board__row--you">
             <th scope="row">
               <TeamBadge name={teamName} size={42} />
+              <Seed seed={seeds?.you} />
               <span className="board__team">{teamName}</span>
             </th>
             <td>
@@ -120,6 +136,7 @@ export function Scoreboard({ game, opponent, teamName, status, ev, note }: Score
           </p>
         )}
         {note ? <p className="board__note">{note}</p> : null}
+        {projection}
       </footer>
     </section>
   );

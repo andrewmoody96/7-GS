@@ -5,7 +5,7 @@
 // nothing) or not, it's gone, and so is the chance once that next day is over.
 
 import { addDays, type LocalDate } from './dates';
-import type { GameResult, GameStatus, LineupRole, ResultDetail } from './enums';
+import { isNoDecisionDetail, type GameResult, type GameStatus, type LineupRole, type ResultDetail } from './enums';
 import { endOfLocalDay } from './time';
 
 export interface ReviewEntry {
@@ -33,7 +33,7 @@ export function needsReview(game: ReviewGame, today: LocalDate): boolean {
   if (game.playedDate !== addDays(today, -1)) return false;
   if (game.status !== 'final' || game.reviewedAt !== null) return false;
   // A no-decision (suspended with no day left) has no result to change.
-  if (game.result === null || game.resultDetail === 'suspended') return false;
+  if (game.result === null || isNoDecisionDetail(game.resultDetail)) return false;
   return reviewableEntries(game.entries).length > 0;
 }
 

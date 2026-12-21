@@ -10,6 +10,7 @@ import {
   FilmRoomRedirect,
   HistoryScreen,
   InjuredListScreen,
+  TasksScreen,
   LineupsScreen,
   ManagementScreen,
   RotationScreen,
@@ -30,6 +31,7 @@ const QueryScreen = lazy(() => import('../screens/Query').then((m) => ({ default
 import { SetupScreen } from '../screens/Setup';
 import { AchievementsLabScreen, BadgesScreen } from '../screens/Badges';
 import { StandingsScreen } from '../screens/LeagueStandings';
+import { PlayoffsScreen } from '../screens/Playoffs';
 
 export function AppProviders({
   api,
@@ -70,6 +72,7 @@ export function AppRoutes() {
         <Route path="team/rotation" element={<RotationScreen />} />
         <Route path="team/rotation/:weekday" element={<StarterEditorScreen />} />
         <Route path="team/il" element={<InjuredListScreen />} />
+        <Route path="team/tasks" element={<TasksScreen />} />
         <Route path="team/history" element={<HistoryScreen />} />
         <Route path="team/history/series/:seriesId" element={<PastSeriesScreen />} />
         <Route path="setup" element={<SetupScreen />} />
@@ -86,6 +89,7 @@ export function AppRoutes() {
         />
         <Route path="team/badges" element={<BadgesScreen />} />
         <Route path="team/standings" element={<StandingsScreen />} />
+        <Route path="team/playoffs" element={<PlayoffsScreen />} />
         <Route path="team/badges/lab" element={<AchievementsLabScreen />} />
         {/* Old links from before Team (Film Room and Season). */}
         <Route path="film-room" element={<FilmRoomRedirect />} />

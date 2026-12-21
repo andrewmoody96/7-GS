@@ -1,15 +1,18 @@
 // Team → Standings: a season's two conferences of three divisions (dealt again every
 // season). Your place up top, one button per table: division (the default), conference or
-// league. One table at a time, with the others folded away underneath. No playoffs: the best
-// record when the season ends takes each title (GAME_DESIGN §8).
+// league. One table at a time, with the others folded away underneath. A 1.x season: the best
+// record when it ends takes each title (GAME_DESIGN §8). A 2.0 season: 9 weeks, the race
+// marked from week 6 (x, y, z, e), then the playoffs (§8a, Team → Playoffs).
 
 import type { StandingsDto, StandingsRowDto } from '@7gs/contracts';
+import type { RaceMark } from '@7gs/rules';
 import { OPPONENT_TOWNS, opponentAbbreviation } from '@7gs/rules';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCurrentSeasonQuery, useStandingsQuery } from '../app/queries';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
 import { formatWinPct } from '../lib/format';
+import { IconChevronRight } from '../components/icons';
 import { vocab } from '../vocab';
 
 export function ordinal(n: number): string {
@@ -32,6 +35,14 @@ export function TeamMark({ row }: { row: StandingsRowDto }) {
   );
 }
 
+/** The race marks (GAME_DESIGN §8a), as the legend reads them. */
+export const RACE_MARKS: Record<RaceMark, string> = {
+  z: 'clinched Top Seed',
+  y: 'clinched the division',
+  x: 'clinched a playoff spot',
+  e: 'eliminated',
+};
+
 /** "6–3": a record as standings print it. */
 const record = (wins: number, losses: number) => `${wins}–${losses}`;
 
@@ -47,7 +58,15 @@ function TeamName({ row }: { row: StandingsRowDto }) {
   return (
     <span className="standings__name">
       {top ? <span className="standings__town">{top}</span> : null}
-      <span className="standings__nick">{bottom}</span>
+      <span className="standings__nick">
+        {row.mark ? (
+          <span className={`standings__race standings__race--${row.mark}`} title={RACE_MARKS[row.mark]}>
+            {row.mark}
+            <span className="sr-only">, {RACE_MARKS[row.mark]}, </span>
+          </span>
+        ) : null}
+        {bottom}
+      </span>
       <span className="standings__split">
         Div {record(row.divWins, row.divLosses)} · Conf {record(row.conferenceWins, row.conferenceLosses)}
       </span>
@@ -137,7 +156,7 @@ function Placement({ s, view, onView }: { s: StandingsDto; view: View; onView: (
             type="button"
             className={`placement__chip${c.champion ? ' is-champion' : ''}`}
             aria-pressed={view === v}
-            aria-label={`${label}: ${c.champion ? `${label.toLowerCase()} champions` : shown}`}
+            aria-label={`${label}: ${c.champion ? TITLE_NAMES[v] : shown}`}
             onClick={() => onView(v)}
           >
             <span className="placement__label">{label}</span>
@@ -148,6 +167,9 @@ function Placement({ s, view, onView }: { s: StandingsDto; view: View; onView: (
     </div>
   );
 }
+
+/** The title each table's best record takes (1.x conference and league titles carry over as these). */
+const TITLE_NAMES: Record<View, string> = { division: 'Division title', conference: 'Top Seed', league: 'Best Record' };
 
 /** The same three choices at the bottom, so a long table never needs a scroll back up. */
 function ViewSwitch({ view, onView }: { view: View; onView: (v: View) => void }) {
@@ -165,14 +187,36 @@ function ViewSwitch({ view, onView }: { view: View; onView: (v: View) => void })
 /** Under the table on show: what the Div and Conf records are for. */
 const TIEBREAKERS = 'Ties go to the better division record, then conference record, then run differential.';
 
+/** What x, y, z and e mean, under a 2.0 season's table once the race is marked. */
+function RaceLegend({ s }: { s: StandingsDto }) {
+  if (s.format !== 'playoffs' || !s.league.some((r) => r.mark)) return null;
+  return (
+    <p className="standings__legend">
+      {(Object.keys(RACE_MARKS) as RaceMark[]).map((m) => (
+        <span key={m}>
+          <span className={`standings__race standings__race--${m}`} aria-hidden="true">
+            {m}
+          </span>{' '}
+          {RACE_MARKS[m]}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 /** One table at a time: yours open, the rest folded away underneath. */
 function StandingsView({ s, view }: { s: StandingsDto; view: View }) {
   const ordered = [...s.conferences].sort((a, b) => Number(b.yours) - Number(a.yours));
   const mine = ordered[0]!;
-  const key = <p className="standings__key">{TIEBREAKERS}</p>;
+  const key = (
+    <>
+      <RaceLegend s={s} />
+      <p className="standings__key">{TIEBREAKERS}</p>
+    </>
+  );
   if (view === 'league') {
     return (
-      <Table title="League" note="Best record takes the title" rows={s.league}>
+      <Table title="League" note={s.format === 'playoffs' ? 'Regular season' : 'Best record takes the title'} rows={s.league}>
         {key}
       </Table>
     );
@@ -251,13 +295,27 @@ export function StandingsScreen() {
     return (
       <>
         <Placement s={s} view={view} onView={showView} />
+        {s.format === 'playoffs' ? (
+          <Link to={`/team/playoffs?season=${s.seasonId}`} className="standingsline standingsline--playoffs">
+            <span>Playoffs</span>
+            <IconChevronRight aria-hidden="true" />
+          </Link>
+        ) : null}
         <StandingsView s={s} view={view} />
         <Others s={s} view={view} />
         <ViewSwitch view={view} onView={showView} />
-        <p className="fine">
-          Your league is split into two conferences of three divisions, dealt again every {vocab.term.season.toLowerCase()}. The best
-          record when it ends takes each title: division, conference and league.
-        </p>
+        {s.format === 'playoffs' ? (
+          <p className="fine">
+            Your league is split into two conferences of three divisions, dealt again every {vocab.term.season.toLowerCase()}. Standings
+            count the 9-week regular season. Then 4 teams from each conference make the playoffs: the 3 division winners and one wild
+            card. Best records take the Division title, Top Seed (conference) and Best Record (league).
+          </p>
+        ) : (
+          <p className="fine">
+            Your league is split into two conferences of three divisions, dealt again every {vocab.term.season.toLowerCase()}. The best
+            record when it ends takes each title: Division title, Top Seed (conference) and Best Record (league).
+          </p>
+        )}
       </>
     );
   })();

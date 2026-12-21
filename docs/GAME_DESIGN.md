@@ -18,7 +18,7 @@ they did accomplish in a day, even when it wasn't everything they'd hoped for.
 Weekly planning, plus the rule that you can add to your plate but not take things off
 once the week starts, helps users prioritize the must-do's and keep goals in check. Win
 4 of 7 to win the series, and rack up wins toward the season goal by doing what you said
-you'd do. (Playoffs at the end of a season are planned, not built: see §11.)
+you'd do. Since 2.0, each season ends in playoffs (§8a).
 
 ## 2. Decisions so far
 
@@ -130,9 +130,13 @@ threshold as "tasks completed."
 **First pitch lock.** Before first pitch, the lineup, must-hits, and threshold are all
 editable. After the lock (a user-set time, or the first check-off, whichever comes first):
 
-- The threshold and must-hits are frozen.
-- Bench substitutions are allowed only for non-required tasks and are logged in the
-  box score.
+- The threshold and must-hits are frozen, except as below (pinch hitters, subs).
+- Bench substitutions are allowed only for non-required, unfinished tasks and are logged
+  in the box score. They open with the **week's** first pitch, not just the day's: once
+  the week has started the lineup can only grow, so a sub is the way to swap a task out
+  even before that day's own first pitch. Runs to win follows the swap: it moves by the
+  difference in runs (in − out, never below 1), so the day stays exactly as hard as before
+  (rules `substitutionThreshold`). Subbing a 1-run task in for a 3-run task drops it by 2.
 - Any active roster task, including one created today, can be added to the bench at any
   time until the game is final. It only counts once it's subbed in, so it never changes
   what a W requires.
@@ -279,6 +283,9 @@ player who starts each season right after Review Week):
 - 52 weeks is 364 days, so season start dates drift about one day earlier each
   calendar year. That's acceptable; series always stay Monday-aligned. A break moves a
   player's later seasons off the calendar quarters; every league is its own anyway.
+
+**2.0 keeps the 13 weeks but splits them differently:** 9 regular-season series, 3
+playoff weeks, then Review Week (§8a).
 
 Review Week can't be skipped or shortened. Tasks and starters can be edited at any time
 during a season; the week exists as a built-in prompt to review the season and tweak the
@@ -466,6 +473,27 @@ Baseball's rule for a game stopped partway through: it isn't a loss; it resumes 
   played out like any other.
 - Iron Man requires a week with no Rainouts **and** no Suspended games.
 
+### Off day (2.0)
+
+One standing rest day a week, picked in Settings (None, or Monday–Sunday).
+
+- **What it is:** that day's game is a **no-decision** from the start: no lineup, no
+  reminders, neither a W nor an L. The series is six games; first to 4, and a 3–3 split
+  goes to run differential like any no-decision week.
+- **When it applies:** from the next week that hasn't started. Anything planned for that
+  day in a week already open is cleared (it comes back if the off day moves). Not in the
+  Head Start or Review Week; it does apply in the playoffs and Exhibition.
+- **Scheduling:** makeups and suspension resumes never land on it; one-offs and carryovers
+  skip it.
+- **Playing it anyway:** until the day ends, the player can add tasks to it (Play it anyway,
+  or pick it in Add task). It becomes a normal game with an empty lineup: everything added
+  is a must-hit, so runs to win is what they add up to. It takes that weekday's default
+  lineup name with "(Off Day)" added, e.g. "Midweek Grind (Off Day)". Emptied again before the week's
+  first pitch, it's the off day again; after that, lineups only grow, so it's played out.
+- **Badges:** Iron Man still counts. The off day bridges the check-off streak (neither
+  breaks nor extends it), and 6–0 with an off day is a Sweep. Game 7 and Reverse Sweep
+  need all seven games, so a week with an off day can't earn them.
+
 ### Injured List (single task)
 
 - **When it starts:** today, unless the task is in today's game and that game (or its
@@ -539,6 +567,181 @@ Baseball's rule for a game stopped partway through: it isn't a loss; it resumes 
   finishing ahead of everyone else.
 - Titles show under the team stats and in Team History, and every finished season has its
   standings.
+- **2.0 adds playoffs** and renames the best-record titles (§8a).
+
+## 8a. Playoffs (2.0)
+
+Built in v2.0.0-beta. For seasons that finish under 1.x (§ Rolling out 2.0), §5 and §8 are
+the rules.
+
+**Never in the game:** social features (friends, shared leagues, comparing with real
+people). They invite unfairness and cheating; your league stays yours.
+
+### The season: still 13 weeks, four a year
+
+| Weeks | What |
+|---|---|
+| 1–9 | Regular season: 4 division rivals, 3 others from your conference, 2 from the other conference |
+| 10 | Conference Semifinals |
+| 11 | Conference Championship Series |
+| 12 | League Championship Series |
+| 13 | Review Week |
+
+Every round is one week and one best-of-7 series, so the daily routine never changes;
+only the stakes do. **Everyone plays a series every week**, in the playoffs or not: the
+weekly series is what keeps people playing 4 days out of 7.
+
+### Making the playoffs
+
+- **4 teams per conference:** the 3 division winners, plus one wild card (the best record
+  among the rest). Seeds 1 v 4 and 2 v 3; the best record in the conference is the #1
+  seed.
+- The other teams play the same 4-3-2 split (rules `leagueRounds`). Over 9 weeks a
+  15-team conference can't give everyone 2 games against the other one: one team per
+  conference plays 3 of them and 2 conference games. A season that converts to 2.0
+  part-way keeps the weeks it already played; the rest are drawn without repeats, division
+  games first. A Head Start's make-up games carry over unchanged.
+- Standings and titles count the **regular season only** (9 series, 63 games). Your season
+  record, win goal and season badges (Winning Season, Goal Getter, Perfect Season) still
+  count all 12 weeks.
+- From week 6 the standings mark the race: **x** clinched a playoff spot, **y** clinched
+  the division, **z** clinched Top Seed, **e** eliminated (mathematically out).
+- A playoff series tied on games and runs (no-decisions) goes to the higher seed.
+- Seeding is bragging rights, not a rule perk: your series is decided by your own runs
+  against your own runs to win, whoever the opponent is.
+
+### Round names by sport
+
+Each sport uses its natural word, never a real trophy or brand name. Only one round is on
+screen at a time (week 10, 11 or 12). Short forms are for the top bar.
+
+| Week | Baseball | Basketball | Hockey |
+|---|---|---|---|
+| 10 | Conference Semifinals (Conf. Semifinals) | Conference Semifinals (Conf. Semifinals) | Conference Semifinal (Conf. Semifinal) |
+| 11 | Conference Championship Series (Conf. Championship) | Conference Finals (Conf. Finals) | Conference Final (Conf. Final) |
+| 12 | League Championship Series (League Championship) | League Finals | League Final |
+
+Title counters and **Exhibition** read the same in every sport.
+
+### The bracket
+
+Its own screen, **Team → Playoffs**, linked from Standings and (in weeks 10–12) from a
+line under Today's headline ("Conference Semifinals · (4) vs (1) · Bracket ›").
+
+- Each conference: its two Semifinals on the left, joined to its Final on the right. The
+  League Championship Series sits below both, in scoreboard green. Numbers are seeds.
+- Your series is outlined and your row shaded; while it's on, it reads "Game 5 tonight".
+  The other series are simulated and update as their games go final ("Through game 4").
+- Before week 10 it shows when the playoffs start and the seeds as they stand. After the
+  playoffs it stays with that season as the record of who won.
+- Seeds also show beside both teams on Today's scoreboard and in last night's result.
+- The race picture (clinch scenarios, magic numbers) is 2.1, not this screen.
+
+### Titles
+
+| Counter | How you win it |
+|---|---|
+| **Division Titles** | Best record in your division |
+| **Top Seeds** | Best record in your conference |
+| **Best Records** | Best record in the league (all 30 teams) |
+| **Conference Champs** | Win the Conference Championship Series |
+| **League Champs** | Win the League Championship |
+
+- **Existing titles carry over** under their real meaning: today's conference titles
+  become Top Seeds and league titles become Best Records. No one becomes a champion
+  retroactively.
+- **Playoff Trips** counts the seasons you made the playoffs. It isn't a title, but it's
+  the counter most players will move.
+- **Team page:** six tiles in two rows, regular season over postseason: Division Titles,
+  Top Seeds, Best Records / Playoff Trips, Conf. Champs, League Champs. A championship
+  tile above zero turns gold with a 🏆. Team History's career stats show the same six.
+- **No trophy names.** Titles stay plain (no invented or real trophy names), which keeps
+  branding questions out of the way.
+- Ties as today: overall record, then division, then conference, then run differential.
+
+### The simulated league: a steady league
+
+The other 29 teams are simulated. Every simulated win is another team's loss, so the
+league can't quietly be made weaker; instead it's tuned so **your** season decides more
+than a rival's luck. The same rules apply to every team and none of them looks at your
+record (no rubber-banding).
+
+- **Calmer spread:** team strengths about .380–.620 for the season (was about .350–.650,
+  with a few running hot).
+- **Steadier weeks:** a simulated team's week lands closer to what its strength predicts,
+  so fewer fluke 7–0 weeks let a middling rival run away.
+- **Hot and cold weeks:** each week every simulated team gets a small random lift or dip,
+  so the standings move and a rival can stumble.
+- **Second-half settling:** from week 5, strengths drift partway back toward .500, so
+  races stay close into weeks 7–9 and fewer players are out early.
+
+Odds of making the playoffs, measured on the rules over 300 simulated leagues: .450 →
+about 15%, .500 → 34%, .550 → 64%, .600 → 85%, .650 → 95%. (A .450 player sometimes
+finishes above .500: that luck is theirs.) A season that converts to 2.0 keeps the league it started with
+(changing strengths mid-season would rewrite records already shown); the steady league
+starts with seasons that begin on 2.0.
+
+### Opponents: fresh first
+
+The 4 division series are against your division rivals as dealt that season. For the
+other 5 (3 from your conference, 2 from the other), the schedule prefers teams you
+haven't played in longest. Division rivals are dealt at random each season, so a year
+(four seasons) usually reaches 27–29 of the 29 teams, and any six seasons in a row reach
+all of them. A converted season's remaining weeks are drawn the same way.
+
+### Out of the playoffs: Exhibition
+
+Missed the playoffs, or knocked out: you play an **Exhibition** series each remaining
+week against another team that's out. It counts toward your record, badges, Iron Man
+weeks and streaks, not toward any title. No prize and no bracket: losing earns nothing.
+
+### Finishing Strong 🏁
+
+New badge: *Win more games than you lose after you're out of the playoff race (at least 7
+games).* The count starts when you're eliminated (the **e** mark) or knocked out, and runs
+to the end of week 12; games with no result don't count. Losing the League Championship
+leaves no games, so it can't be earned that season.
+
+### Badges
+
+2.0 adds 12 postseason badges across every tier, Finishing Strong among them. The
+existing badges don't change. 2.1 adds two more postseason badges and the first 5 secret
+badges. List and rules: [ACHIEVEMENTS.md](ACHIEVEMENTS.md#20-postseason).
+
+### Rolling out 2.0
+
+**Version:** v2.0.0-beta. "Beta" stays until the owner's first season wraps (converted
+Season 1: playoffs end January 31, 2027, Review Week February 1–7); leaving beta is its
+own release after that.
+
+**Target: deploy Saturday night, December 19, 2026 (about 11 PM Central)**, before the
+Monday that starts the next series. It goes live for everyone on the
+same day, whenever their season started: no one waits on their sign-up date, and there's
+no shared calendar (every league keeps its own).
+
+- **A heads-up first:** a notice a week or two ahead saying when it lands and that playoffs
+  start this season for anyone in week 6 or earlier.
+- **Seasons convert where they stand**, between series (the week being played finishes as
+  it is):
+  - **weeks 1–6:** the season becomes a 2.0 season. Series already played stay exactly as
+    they were (names included); the remaining regular weeks up to 9 are drawn under the
+    new schedule; playoffs follow.
+  - **weeks 7–12:** the season finishes under the 1.x rules, so no title race is cut
+    short; the next season is 2.0.
+  - **Review Week or Spring Training:** the next season is 2.0.
+- **Day one for everyone:** the new badges, the Top Seeds and Best Records counters
+  (renamed from conference and league titles) and the standings marks.
+- The daily game doesn't change: runs, wins and Rally Caps work as before.
+- **Test the conversion at every point:** weeks 1–12, Review Week and Spring Training.
+  It's the riskiest part of 2.0, because it changes live seasons.
+- **If it slips past December 20:** nothing breaks. The furthest-along player (in
+  series 3 of Season 1 at planning time, so week 6 is Dec 14–20) finishes that season
+  under 1.x and starts the next on 2.0; anyone still in week 6 or earlier converts.
+
+### Saved for 2.1
+
+- A playoff picture screen.
+- Two more badges (Scoreboard Watching, Back-to-Back) and the secret badges.
 
 ## 9. Core screens (PWA)
 
@@ -653,7 +856,4 @@ sport (once there's a choice) and Auto / light / dark on first sign-in.
 
 ## 11. Open questions
 
-- **Playoffs.** The idea: rack up wins in the regular season and try to get through a
-  playoff at the end of each quarter. Not designed or built yet; seasons are 12 regular
-  series for now. Open: how you qualify, how many rounds, and what losing a round means.
-
+None right now. Plans for what's next are in [ROADMAP.md](ROADMAP.md).

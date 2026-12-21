@@ -111,6 +111,15 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash'),
   /** When the account finished (or skipped) the guided setup; null = still to show it, once. */
   setupDoneAt: instant('setup_done_at'),
+  /**
+   * Where 2.0 (playoffs) begins for this player: from series `playoffs_from_series` of season
+   * `playoffs_from_season`, and every season after (rules PlayoffsFrom). Worked out from where
+   * they stood on the release day (rules playoffsFromFor) and kept; null = not yet stored.
+   */
+  playoffsFromSeason: integer('playoffs_from_season'),
+  playoffsFromSeries: integer('playoffs_from_series'),
+  /** 2.0: the standing weekly off day (ISO weekday, 1 = Mon … 7 = Sun); null = none. */
+  offDay: integer('off_day'),
 });
 
 /** The team photo: a small square image, resized on the device before upload. */
@@ -234,6 +243,9 @@ export const seasons = pgTable(
   ],
 );
 
+export const SERIES_KINDS = ['regular', 'playoff', 'exhibition', 'undecided'] as const;
+export type SeriesKind = (typeof SERIES_KINDS)[number];
+
 export const series = pgTable(
   'series',
   {
@@ -255,6 +267,22 @@ export const series = pgTable(
     result: seriesResult('result'),
     /** null until the series is complete. */
     ironMan: boolean('iron_man'),
+    /**
+     * 2.0 (GAME_DESIGN §8a): a regular-season series, a playoff round (weeks 10–12), an
+     * Exhibition for a team that's out, or a playoff week whose opponent isn't decided yet
+     * (planned from Friday, or before last week's result is in).
+     */
+    kind: text('kind').$type<SeriesKind>().notNull().default('regular'),
+    /** Playoff series: the player's seed and the opponent's (1–4). */
+    yourSeed: integer('your_seed'),
+    opponentPlayoffSeed: integer('opponent_playoff_seed'),
+    /** The league team (rules slot 0–28); null for series created before 2.0. */
+    opponentSlot: integer('opponent_slot'),
+    /**
+     * 2.0: this week's off day (ISO weekday); its game is a no-decision ('off'). Copied from
+     * the player's setting until the week begins, then kept. Never on a Head Start week.
+     */
+    offDay: integer('off_day'),
     closedAt: instant('closed_at'),
     createdAt: instant('created_at').notNull(),
   },
@@ -267,6 +295,8 @@ export const series = pgTable(
     check('series_colors_ck', sql`cardinality(${t.opponentColors}) = 2`),
     check('series_seed_ck', sql`${t.opponentSeed} BETWEEN 0 AND 4294967295`),
     check('series_counts_ck', sql`${t.wins} BETWEEN 0 AND 7 AND ${t.losses} BETWEEN 0 AND 7`),
+    check('series_kind_ck', sql`${t.kind} IN ('regular', 'playoff', 'exhibition', 'undecided')`),
+    check('series_off_day_ck', sql`${t.offDay} IS NULL OR (${t.offDay} BETWEEN 1 AND 7 AND ${t.number} >= 1)`),
   ],
 );
 
@@ -403,13 +433,13 @@ export const games = pgTable(
       sql`${t.lineupBuiltAt} IS NULL OR (${t.starterName} IS NOT NULL AND ${t.threshold} IS NOT NULL AND ${t.timeZone} IS NOT NULL)`,
     ),
     check('games_counts_ck', sql`${t.runs} >= 0 AND ${t.tasksDone} >= 0 AND ${t.missedRequired} >= 0`),
-    // A no-decision (suspended, couldn't resume) is final with no result. The detail is
-    // compared as text so the migration that adds the enum value can also add this check.
+    // A no-decision (suspended, couldn't resume; or an off day) is final with no result. The
+    // detail is compared as text so the migration that adds the enum value can also add this check.
     check('games_final_ck', sql`(${t.status} = 'final') = (${t.resultDetail} IS NOT NULL)`),
     check('games_final_built_ck', sql`${t.status} <> 'final' OR ${t.lineupBuiltAt} IS NOT NULL`),
     check(
       'games_detail_ck',
-      sql`(${t.result} IS NULL) = (${t.resultDetail} IS NULL OR ${t.resultDetail}::text = 'suspended')`,
+      sql`(${t.result} IS NULL) = (${t.resultDetail} IS NULL OR ${t.resultDetail}::text IN ('suspended', 'off'))`,
     ),
     check('games_live_ck', sql`${t.status} <> 'live' OR ${t.lockedAt} IS NOT NULL`),
   ],

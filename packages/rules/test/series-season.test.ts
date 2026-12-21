@@ -69,6 +69,14 @@ describe('Iron Man', () => {
     const withRainout = games(['W', 'W', 'W', 'W', 'W', 'W', 'W']);
     withRainout[2] = { ...withRainout[2]!, postponed: true };
     expect(isIronMan(withRainout)).toBe(false);
+    // An off day is on the schedule: a 5–1 week around it still counts.
+    const withOffDay = games(['W', 'W', null, 'W', 'L', 'W', 'W']);
+    withOffDay[2] = { ...withOffDay[2]!, noDecision: true, off: true };
+    expect(isIronMan(withOffDay)).toBe(true);
+    // A suspended no-decision is not.
+    const withNd = games(['W', 'W', null, 'W', 'L', 'W', 'W']);
+    withNd[2] = { ...withNd[2]!, noDecision: true };
+    expect(isIronMan(withNd)).toBe(false);
   });
 });
 

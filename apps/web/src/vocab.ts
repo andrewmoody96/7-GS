@@ -134,6 +134,9 @@ export interface Vocab {
     suspended: string;
     noDecision: string;
     noDecisionShort: string;
+    /** 2.0: the weekly off day, a no-decision. */
+    offDay: string;
+    offDayShort: string;
     noDecisions: string;
     weekLocked: string;
   };
@@ -189,6 +192,24 @@ export interface Vocab {
     noDecisionBlurb: string;
     done: (day: string | null) => string;
     reason: Record<SuspensionIneligibleReason, string>;
+  };
+  /** The weekly off day (Settings, Today, the box score). */
+  rest: {
+    blurb: string;
+    todayLine: string;
+    settingsLegend: string;
+    settingsHint: string;
+    none: string;
+    /** "Wednesday" → "Wednesdays". */
+    saved: (weekday: string | null) => string;
+    /** The Default Lineups row for that weekday. */
+    defaultNote: string;
+    /** Day-chip suffix in Add task. */
+    chip: string;
+    playAction: string;
+    /** Adding a task to the off day plays it after all. */
+    playLede: string;
+    played: string;
   };
   tabs: { today: string; series: string; team: string; addTask: string };
   /** "1 run", "3 runs". */
@@ -369,6 +390,8 @@ export const baseball: Vocab = {
     suspended: 'Suspended',
     noDecision: 'No decision',
     noDecisionShort: 'ND',
+    offDay: 'Off day',
+    offDayShort: 'OFF',
     noDecisions: 'No decisions',
     weekLocked: 'Week locked',
   },
@@ -437,6 +460,19 @@ export const baseball: Vocab = {
       NO_ALLOWANCE: 'No Rainouts left this month, so this one is played out.',
     },
   },
+  rest: {
+    blurb: 'Your off day: no lineup and no decision. Neither a W nor an L; streaks hold.',
+    todayLine: 'No game today. Rest up.',
+    settingsLegend: 'Off day',
+    settingsHint: 'One day a week with no game: a no-decision, not a W. Starts next week; anything planned for that day is cleared.',
+    none: 'None',
+    saved: (day) => (day ? `Off day set to ${day}s, starting next week.` : 'Off day removed, starting next week.'),
+    defaultNote: 'Off day · this lineup sits',
+    chip: 'Off',
+    playAction: 'Play it anyway',
+    playLede: 'It’s your off day. Add a task and you play it after all.',
+    played: 'You’re playing your off day.',
+  },
   tabs: { today: 'Today', series: 'Series', team: 'Team', addTask: 'Add task' },
   runs: (n) => plural(n, 'run', 'runs'),
   taskMaxHint: 'Up to 4 runs: no play scores more than a grand slam.',
@@ -465,6 +501,7 @@ export const baseball: Vocab = {
     no_appeal: 'Loss',
     rally: 'Rally W',
     suspended: 'Suspended · no decision',
+    off: 'Off day',
   },
   resultDetailShort: {
     clean: '',
@@ -473,6 +510,7 @@ export const baseball: Vocab = {
     no_appeal: '',
     rally: 'Rally',
     suspended: 'ND',
+    off: 'OFF',
   },
   gameStatus: { scheduled: 'Pregame', live: 'Live', final: 'Final' },
   phase: { preseason: 'Spring Training', season: 'Season', offseason: 'Review Week' },

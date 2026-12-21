@@ -9,7 +9,20 @@ import type { AchievementsDto } from '@7gs/contracts';
 import { achievementStatsFromHistory, localDateOf, type LocalDate } from '@7gs/rules';
 import { and, eq, inArray, isNotNull, or } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { dayTemplates, dayTemplateTasks, games, lineupEntries, seasons, series, userAvatars, userOpenDays, type UserRow } from '../db/schema';
+import {
+  dayTemplates,
+  dayTemplateTasks,
+  games,
+  lineupEntries,
+  seasons,
+  series,
+  userAvatars,
+  userOpenDays,
+  type SeasonRow,
+  type UserRow,
+} from '../db/schema';
+import { seasonTitles } from './leagueStandings';
+import { seasonPlayoffsOf } from './playoffs';
 
 export async function achievements(tx: Db, user: UserRow): Promise<AchievementsDto> {
   const finals = await tx
@@ -52,7 +65,7 @@ export async function achievements(tx: Db, user: UserRow): Promise<AchievementsD
   // A series counts the moment it's decided (the 4th W or L), as it does in the season's
   // series record; Iron Man waits for the week to finish (series.iron_man is null until then).
   const decided = await tx
-    .select({ id: series.id, startDate: series.startDate, result: series.result, wins: series.wins, ironMan: series.ironMan })
+    .select({ id: series.id, startDate: series.startDate, result: series.result, wins: series.wins, ironMan: series.ironMan, kind: series.kind })
     .from(series)
     .where(and(eq(series.userId, user.id), or(isNotNull(series.result), isNotNull(series.closedAt))));
   const seasonRows = await tx.select().from(seasons).where(eq(seasons.userId, user.id));
@@ -71,6 +84,20 @@ export async function achievements(tx: Db, user: UserRow): Promise<AchievementsD
     .innerJoin(dayTemplateTasks, eq(dayTemplateTasks.templateId, dayTemplates.id))
     .where(and(eq(dayTemplates.userId, user.id), eq(dayTemplateTasks.role, 'lineup')));
 
+  // One at a time: they share the transaction.
+  const seasonLines = [];
+  for (const s of seasonRows) {
+    seasonLines.push({
+      wins: s.wins,
+      losses: s.losses,
+      winGoal: s.winGoal,
+      finished: s.status === 'offseason' || s.status === 'complete',
+      seriesWon: s.seriesWon,
+      seriesLost: s.seriesLost,
+      ...(await seasonPostseason(tx, user, s)),
+    });
+  }
+
   const stats = achievementStatsFromHistory({
     openDays,
     teamPhoto: photo !== undefined,
@@ -81,21 +108,43 @@ export async function achievements(tx: Db, user: UserRow): Promise<AchievementsD
       playedDate: g.playedDate,
       slot: g.slot,
       result: g.result === 'W' || g.result === 'L' ? g.result : null,
+      off: g.resultDetail === 'off',
       rally: g.resultDetail === 'rally',
       tasksDone: g.tasksDone,
       allDone: (lineupSize.get(g.id) ?? 0) > 0 && !open.has(g.id),
       threshold: g.threshold ?? 0,
       lineupSize: lineupSize.get(g.id) ?? 0,
     })),
-    series: decided.map((s) => ({ id: s.id, startDate: s.startDate, result: s.result, wins: s.wins, ironMan: s.ironMan })),
-    seasons: seasonRows.map((s) => ({
+    series: decided.map((s) => ({
+      id: s.id,
+      startDate: s.startDate,
+      result: s.result,
       wins: s.wins,
-      losses: s.losses,
-      winGoal: s.winGoal,
-      finished: s.status === 'offseason' || s.status === 'complete',
-      seriesWon: s.seriesWon,
-      seriesLost: s.seriesLost,
+      ironMan: s.ironMan,
+      playoff: s.kind === 'playoff',
     })),
+    seasons: seasonLines,
   });
   return { stats };
+}
+
+/** A season's titles (1.x seasons too) and, for a 2.0 season, its playoffs, as badges count them. */
+async function seasonPostseason(tx: Db, user: UserRow, season: SeasonRow) {
+  if (season.status === 'upcoming') return { titles: null, playoffs: null };
+  const t = await seasonTitles(tx, season);
+  const titles = t ? { division: t.division, topSeed: t.conference, bestRecord: t.league } : null;
+  const p = await seasonPlayoffsOf(tx, user, season);
+  if (!p) return { titles, playoffs: null };
+  const player = p.bracket?.player;
+  return {
+    titles,
+    playoffs: {
+      inHunt: p.inHunt ?? false,
+      qualified: player?.qualified ?? false,
+      conferenceChampion: player?.conferenceChampion ?? false,
+      leagueChampion: player?.leagueChampion ?? false,
+      playoffWins: p.playoffWins,
+      afterOut: p.afterOut,
+    },
+  };
 }

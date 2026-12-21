@@ -104,9 +104,9 @@ export function HowItWorksSheet({ open, onClose }: { open: boolean; onClose: () 
               first {must} sets {target} to its own {points}, so a perfect day still wins it.
             </li>
             <li>
-              <strong>{vocab.week.addToBench}</strong> keeps it on standby: it doesn’t score unless you sub it in. From{' '}
-              {vocab.term.lockedAt.toLowerCase()}, swap it in for a task that isn’t a {must} or done yet. It takes that spot and
-              scores its own {points}; {target} stays the same.
+              <strong>{vocab.week.addToBench}</strong> keeps it on standby: it doesn’t score unless you sub it in. Once the week
+              has started, swap it in for a task that isn’t a {must} or done yet. It takes that spot and scores its own {points},
+              and {target} moves by the difference.
             </li>
           </ul>
         </li>
