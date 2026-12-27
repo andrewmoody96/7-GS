@@ -164,6 +164,12 @@ code {
   flex: none;
 }
 
+/* An icon's drawing sits inside its box with room to spare, so a leading icon makes the
+   label look pushed right. Pull it in so the ink is centred. */
+.btn > svg:first-child {
+  margin-left: -3px;
+}
+
 .btn:hover:not(:disabled) {
   border-color: var(--text-muted);
 }

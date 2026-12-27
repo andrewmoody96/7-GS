@@ -1714,11 +1714,14 @@
   min-width: 0;
 }
 
+/* The table's tabular figures also give a hyphen a digit's width on iPhone and iPad, which
+   spread out names like "Yeah-Laters", so names use ordinary spacing. */
 .standings__name {
   display: grid;
   min-width: 0;
   line-height: 1.2;
   overflow-wrap: anywhere;
+  font-variant-numeric: normal;
 }
 
 /* Two lines for every team: the town small and grey, the nickname bold. */

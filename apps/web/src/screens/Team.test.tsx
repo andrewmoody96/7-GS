@@ -142,7 +142,7 @@ describe('What’s changed', () => {
   it('shows three tiles: this version, the one before, and everything since the last major release', () => {
     renderAt('/team/settings/changes', 'baseball');
     const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(titles).toEqual(['v2.0.0-beta', 'v1.4.7-beta', 'Since the last major release']);
+    expect(titles).toEqual(['v2.0.1-beta', 'v1.4.7-beta', 'Since the last major release']);
     expect(screen.getByText('Current version')).toBeInTheDocument();
     expect(screen.getByText('Previous version')).toBeInTheDocument();
     expect(screen.getByText('Since v1.1.0-beta')).toBeInTheDocument();
