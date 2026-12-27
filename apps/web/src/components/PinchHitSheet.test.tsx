@@ -51,9 +51,13 @@ describe('Today: pinch hitters', () => {
 
     await user.click(screen.getByRole('button', { name: /^Add a task$/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/pick a task to see the raise/)).toBeInTheDocument();
+    // It opens on New; existing tasks are a tab away.
+    expect(within(dialog).getByRole('tab', { name: 'New' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(dialog).getByText(/name the task to see the raise/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Add to lineup' })).toBeDisabled();
 
+    await user.click(within(dialog).getByRole('tab', { name: 'Tasks' }));
+    expect(within(dialog).getByText(/pick a task to see the raise/)).toBeInTheDocument();
     await user.click(within(dialog).getByLabelText(/Meal prep/));
     expect(within(dialog).getByText('Runs to win 8 → 10')).toBeInTheDocument();
     expect(within(dialog).getByText('+2 pinch hit')).toBeInTheDocument();
@@ -71,16 +75,46 @@ describe('Today: pinch hitters', () => {
     await user.click(await screen.findByRole('button', { name: /^Add a task$/ }));
     const dialog = await screen.findByRole('dialog');
 
-    await user.click(within(dialog).getByText('Or create a new task'));
-    await user.type(within(dialog).getByLabelText('New task'), 'Call the dentist');
-    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
-
-    // The new task comes back selected, with the raise shown before confirming.
-    expect(await within(dialog).findByText('Runs to win 8 → 9')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Task'), 'Call the dentist');
+    // The raise shows as soon as it has a name, before anything is created.
+    expect(within(dialog).getByText('Runs to win 8 → 9')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Add to lineup' }));
     await waitFor(async () => {
       const today = await api.call('getToday');
       expect(today.games[0]!.entries.find((e) => e.taskName === 'Call the dentist')).toMatchObject({ required: true, role: 'lineup' });
+    });
+    expect((await api.call('listTasks')).tasks.find((t) => t.name === 'Call the dentist')).toMatchObject({ kind: 'one_off', points: 1 });
+  });
+
+  it('puts a new task on the bench, leaving runs to win alone', async () => {
+    const user = userEvent.setup();
+    const { api } = renderWithApp(<TodayScreen />);
+    await user.click(await screen.findByRole('button', { name: /^Add a task$/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Task'), 'Fold laundry');
+    await user.click(within(dialog).getByText('Bench', { selector: 'label' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add to bench' }));
+    await waitFor(async () => {
+      const today = (await api.call('getToday')).games[0]!;
+      expect(today.entries.find((e) => e.taskName === 'Fold laundry')).toMatchObject({ role: 'bench' });
+      expect(today.threshold).toBe(8);
+    });
+  });
+
+  it('sends in a task from the bench tab', async () => {
+    const user = userEvent.setup();
+    const { api } = renderWithApp(<TodayScreen />);
+    await user.click(await screen.findByRole('button', { name: /^Add a task$/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('tab', { name: 'Bench' }));
+    // From the bench it can only go into the lineup.
+    expect(within(dialog).queryByRole('radiogroup')).toBeNull();
+    await user.click(within(dialog).getByLabelText(/Practice Spanish/));
+    expect(within(dialog).getByText('Runs to win 8 → 9')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Add to lineup' }));
+    await waitFor(async () => {
+      const today = (await api.call('getToday')).games[0]!;
+      expect(today.entries.find((e) => e.taskName === 'Practice Spanish')).toMatchObject({ role: 'lineup', required: true });
     });
   });
 
@@ -112,6 +146,7 @@ describe('Lineups: adding to a later day', () => {
     await user.click(toggle);
     expect(within(dialog).getByText(/skipping it won’t sink the day/)).toBeInTheDocument();
 
+    await user.click(within(dialog).getByRole('tab', { name: 'Tasks' }));
     await user.click(within(dialog).getByLabelText(/Inbox zero/));
     // The week has started, so a regular task leaves runs to win where it is.
     expect(within(dialog).getByText('Runs to win doesn’t change')).toBeInTheDocument();

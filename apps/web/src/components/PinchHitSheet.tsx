@@ -7,7 +7,7 @@ import { weekdayLong } from '../lib/format';
 import { addMath, benchOf, isOffDay } from '../lib/game';
 import { vocab } from '../vocab';
 import { benchHint, LineupOrBench, Stepper, Switch } from './Controls';
-import { IconArrowRight, IconPlus } from './icons';
+import { IconArrowRight } from './icons';
 import { Sheet } from './Sheet';
 
 interface Candidate {
@@ -66,58 +66,6 @@ export function PinchHitMath({ game, add }: { game: GameDto; add: { taskId: stri
   );
 }
 
-/** Make a brand-new task without leaving the sheet; it comes back selected. */
-function NewTaskInline({ onCreated }: { onCreated: (taskId: string) => void }) {
-  const create = useCreateTask();
-  const [name, setName] = useState('');
-  const [points, setPoints] = useState(1);
-  const [oneOff, setOneOff] = useState(true);
-  const nameId = useId();
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!name.trim()) return;
-    create.mutate(
-      { name: name.trim(), points, kind: oneOff ? 'one_off' : 'recurring' },
-      {
-        onSuccess: (task) => {
-          setName('');
-          setPoints(1);
-          onCreated(task.id);
-        },
-      },
-    );
-  };
-  return (
-    <details className="disclosure">
-      <summary>Or create a new task</summary>
-      <form className="newtask" onSubmit={submit}>
-        <label htmlFor={nameId} className="field__label">
-          New task
-        </label>
-        <div className="addtask__row">
-          <input
-            id={nameId}
-            className="input"
-            value={name}
-            maxLength={LIMITS.taskNameMax}
-            placeholder="e.g. Call the dentist"
-            onChange={(e) => setName(e.target.value)}
-          />
-          <button type="submit" className="btn" disabled={!name.trim() || create.isPending}>
-            <IconPlus /> Create
-          </button>
-        </div>
-        <Stepper label="Worth" value={points} min={1} max={LIMITS.taskPointsMax} suffix={vocab.runs(points).replace(/^\d+ /, '')} onChange={setPoints} hint={vocab.taskMaxHint} />
-        <label className="radio">
-          <input type="checkbox" checked={oneOff} onChange={(e) => setOneOff(e.target.checked)} />
-          <span className="radio__label">{vocab.taskKind.one_off}: just this once, not a repeating habit</span>
-        </label>
-      </form>
-    </details>
-  );
-}
-
 interface PinchHitSheetProps {
   game: GameDto;
   open: boolean;
@@ -128,53 +76,110 @@ interface PinchHitSheetProps {
   initialRole?: 'lineup' | 'bench';
 }
 
-/** Pick a pinch hitter (any active roster task, or promote a bench task) and see the raise first. */
+type Source = 'new' | 'bench' | 'tasks';
+
+const SOURCES: { id: Source; label: string }[] = [
+  { id: 'new', label: 'New' },
+  { id: 'bench', label: 'Bench' },
+  { id: 'tasks', label: 'Tasks' },
+];
+
+/**
+ * Add a task to a day the week has started: a brand-new one (the default tab), one from the
+ * bench, or one from your tasks. See the raise before confirming.
+ */
 export function PinchHitSheet({ game, open, onClose, initialTaskId = null, initialRole = 'lineup' }: PinchHitSheetProps) {
   const tasks = useTasksQuery();
   const add = useAddPinchHitter();
   const addBench = useAddToBench();
+  const create = useCreateTask();
   const notify = useNotify();
   const me = useMeQuery();
+  const [source, setSource] = useState<Source>('new');
   const [taskId, setTaskId] = useState<string | null>(initialTaskId);
   const [mustHit, setMustHit] = useState(true);
   const [role, setRole] = useState<'lineup' | 'bench'>('lineup');
+  const [name, setName] = useState('');
+  const [points, setPoints] = useState(1);
+  const [oneOff, setOneOff] = useState(true);
+  const tabsId = useId();
+  const nameId = useId();
 
   useEffect(() => {
     if (open) {
+      setSource('new');
       setTaskId(initialTaskId);
       setMustHit(true);
       setRole(initialRole);
+      setName('');
+      setPoints(1);
+      setOneOff(true);
     }
   }, [open, initialTaskId, initialRole]);
 
   const candidates = pinchHitCandidates(game, tasks.data ?? []);
-  const selected = candidates.find((c) => c.taskId === taskId) ?? null;
   const bench = candidates.filter((c) => c.onBench);
   const roster = candidates.filter((c) => !c.onBench);
-  const promoting = initialTaskId !== null && selected?.onBench === true && selected.taskId === initialTaskId;
+  const promoting = initialTaskId !== null && candidates.some((c) => c.taskId === initialTaskId && c.onBench);
+  const fromNew = !promoting && source === 'new';
+  const list = promoting ? candidates : source === 'bench' ? bench : roster;
+  const selected = fromNew ? null : (list.find((c) => c.taskId === taskId) ?? null);
+  // The new task, as the math and the button see it.
+  const newTask = fromNew && name.trim() ? { taskId: '', name: name.trim(), points } : null;
+  const picked = newTask ?? selected;
   // The off day: anything added plays it after all, as a must-hit.
   const off = isOffDay(game);
-  // Onto the bench instead: roster tasks only, and runs to win doesn't move.
-  const toBench = !promoting && !off && role === 'bench';
-  const pending = add.isPending || addBench.isPending;
+  // Onto the bench instead (not from the bench itself), and runs to win doesn't move.
+  const toBench = !promoting && !off && source !== 'bench' && role === 'bench';
+  const pending = add.isPending || addBench.isPending || create.isPending;
   // A task added to today is always a must-hit; for a later day it's the user's choice.
   const laterDay = me.data ? game.playedDate > me.data.today : false;
   const canChoose = laterDay && !promoting && !toBench && !off;
   const required = canChoose ? mustHit : true;
 
-  const group = (title: string, list: Candidate[]) =>
-    list.length === 0 ? null : (
+  const place = (target: { taskId: string; name: string }) => {
+    if (toBench) {
+      addBench.mutate(
+        { gameId: game.id, taskId: target.taskId },
+        {
+          onSuccess: () => {
+            notify(`${target.name} is on the ${vocab.term.bench.toLowerCase()}.`, 'success');
+            onClose();
+          },
+        },
+      );
+      return;
+    }
+    add.mutate(
+      { gameId: game.id, taskId: target.taskId, required },
+      {
+        onSuccess: (updated) => {
+          const message = required ? vocab.pinchHit.done : vocab.pinchHit.doneOptional;
+          notify(off ? `${vocab.rest.played} ${vocab.terms.threshold} is ${updated.threshold}.` : message(target.name, updated.threshold), 'success');
+          onClose();
+        },
+      },
+    );
+  };
+
+  const confirm = () => {
+    if (pending) return;
+    if (newTask) {
+      create.mutate({ name: newTask.name, points: newTask.points, kind: oneOff ? 'one_off' : 'recurring' }, { onSuccess: (task) => place({ taskId: task.id, name: task.name }) });
+      return;
+    }
+    if (selected) place(selected);
+  };
+
+  const radios = (items: Candidate[], empty: string) =>
+    items.length === 0 ? (
+      <p className="empty-line">{tasks.isPending ? 'Loading your tasks…' : empty}</p>
+    ) : (
       <fieldset className="radios">
-        <legend className="field__label">{title}</legend>
-        {list.map((c) => (
+        <legend className="sr-only">{source === 'bench' ? vocab.pinchHit.fromBench : vocab.pinchHit.fromRoster}</legend>
+        {items.map((c) => (
           <label key={c.taskId} className="radio">
-            <input
-              type="radio"
-              name={`ph-${game.id}`}
-              value={c.taskId}
-              checked={taskId === c.taskId}
-              onChange={() => setTaskId(c.taskId)}
-            />
+            <input type="radio" name={`ph-${game.id}`} value={c.taskId} checked={taskId === c.taskId} onChange={() => setTaskId(c.taskId)} />
             <span className="radio__label">
               {c.name}
               <span className="pill pill--runs">{vocab.runs(c.points)}</span>
@@ -196,46 +201,75 @@ export function PinchHitSheet({ game, open, onClose, initialTaskId = null, initi
           <button type="button" className="btn btn--quiet" onClick={onClose}>
             Cancel
           </button>
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={!selected || (toBench && selected.onBench) || pending}
-            onClick={() => {
-              if (!selected) return;
-              if (toBench) {
-                addBench.mutate(
-                  { gameId: game.id, taskId: selected.taskId },
-                  {
-                    onSuccess: () => {
-                      notify(`${selected.name} is on the ${vocab.term.bench.toLowerCase()}.`, 'success');
-                      onClose();
-                    },
-                  },
-                );
-                return;
-              }
-              add.mutate(
-                { gameId: game.id, taskId: selected.taskId, required },
-                {
-                  onSuccess: (updated) => {
-                    const message = required ? vocab.pinchHit.done : vocab.pinchHit.doneOptional;
-                    notify(
-                      off ? `${vocab.rest.played} ${vocab.terms.threshold} is ${updated.threshold}.` : message(selected.name, updated.threshold),
-                      'success',
-                    );
-                    onClose();
-                  },
-                },
-              );
-            }}
-          >
+          <button type="button" className="btn btn--primary" disabled={!picked || pending} onClick={confirm}>
             {promoting ? vocab.pinchHit.makeMustHit : toBench ? vocab.week.addToBench : vocab.pinchHit.confirm}
           </button>
         </div>
       }
     >
-      {promoting || off ? null : <LineupOrBench value={role} onChange={setRole} name={`ph-role-${game.id}`} />}
-      <p className="lede">
+      {promoting ? null : (
+        <div className="segmented addsheet__tabs" role="tablist" aria-label="Add from">
+          {SOURCES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`${tabsId}-${t.id}`}
+              aria-controls={`${tabsId}-panel`}
+              aria-selected={source === t.id}
+              className="segmented__item"
+              onClick={() => {
+                setSource(t.id);
+                setTaskId(null);
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="addsheet__panel" role={promoting ? undefined : 'tabpanel'} id={`${tabsId}-panel`} aria-labelledby={promoting ? undefined : `${tabsId}-${source}`}>
+        {fromNew ? (
+          <form
+            className="newtask"
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              confirm();
+            }}
+          >
+            <div className="field">
+              <label htmlFor={nameId} className="field__label">
+                Task
+              </label>
+              <input id={nameId} className="input" value={name} maxLength={LIMITS.taskNameMax} placeholder="e.g. Call the dentist" enterKeyHint="done" onChange={(e) => setName(e.target.value)} />
+            </div>
+            <Stepper label="Worth" value={points} min={1} max={LIMITS.taskPointsMax} suffix={vocab.runs(points).replace(/^\d+ /, '')} onChange={setPoints} hint={vocab.taskMaxHint} />
+            <label className="radio">
+              <input type="checkbox" checked={oneOff} onChange={(e) => setOneOff(e.target.checked)} />
+              <span className="radio__label">{vocab.taskKind.one_off}: just this once, not a repeating habit</span>
+            </label>
+          </form>
+        ) : promoting ? null : source === 'bench' ? (
+          radios(bench, `Nothing on the ${vocab.term.bench.toLowerCase()} for ${weekdayLong(game.playedDate)}.`)
+        ) : (
+          radios(roster, vocab.pinchHit.none)
+        )}
+      </div>
+      {promoting || off || source === 'bench' ? null : <LineupOrBench value={role} onChange={setRole} name={`ph-role-${game.id}`} />}
+      {canChoose ? (
+        <div className="field musthit-choice">
+          <Switch label={vocab.pinchHit.mustHitSwitch} checked={mustHit} onChange={setMustHit} />
+          <p className="field__hint">{mustHit ? vocab.pinchHit.mustHitOn : vocab.pinchHit.mustHitOff}</p>
+        </div>
+      ) : null}
+      {toBench ? null : picked ? (
+        <PinchHitMath game={game} add={{ taskId: picked.taskId, points: picked.points, required }} />
+      ) : (
+        <p className="phmath phmath--empty">
+          {vocab.terms.threshold} {off ? 0 : game.threshold} · {fromNew ? 'name the task' : `pick a ${vocab.terms.task.toLowerCase()}`} to see the raise
+        </p>
+      )}
+      <p className="fine">
         {off
           ? `${vocab.rest.playLede} Everything you add is a ${vocab.term.required.toLowerCase()}, and ${vocab.terms.threshold.toLowerCase()} is what they add up to.`
           : toBench
@@ -244,28 +278,6 @@ export function PinchHitSheet({ game, open, onClose, initialTaskId = null, initi
               ? vocab.pinchHit.explainerLater
               : vocab.pinchHit.explainer}
       </p>
-      {canChoose ? (
-        <div className="field musthit-choice">
-          <Switch label={vocab.pinchHit.mustHitSwitch} checked={mustHit} onChange={setMustHit} />
-          <p className="field__hint">{mustHit ? vocab.pinchHit.mustHitOn : vocab.pinchHit.mustHitOff}</p>
-        </div>
-      ) : null}
-      {toBench ? null : selected ? (
-        <PinchHitMath game={game} add={{ taskId: selected.taskId, points: selected.points, required }} />
-      ) : (
-        <p className="phmath phmath--empty">
-          {vocab.terms.threshold} {off ? 0 : game.threshold} · pick a {vocab.terms.task.toLowerCase()} to see the raise
-        </p>
-      )}
-      {tasks.isPending ? <p className="loading-line">Loading your tasks…</p> : null}
-      {!tasks.isPending && candidates.length === 0 ? <p className="empty-line">{vocab.pinchHit.none}</p> : null}
-      {promoting ? null : (
-        <>
-          {toBench ? null : group(vocab.pinchHit.fromBench, bench)}
-          {group(vocab.pinchHit.fromRoster, roster)}
-          <NewTaskInline onCreated={setTaskId} />
-        </>
-      )}
     </Sheet>
   );
 }

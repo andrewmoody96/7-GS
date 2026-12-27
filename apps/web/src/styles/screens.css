@@ -1403,6 +1403,25 @@ button.cell:hover {
   gap: 10px;
 }
 
+/* The Add sheet: New / Bench / Tasks. It keeps one height, so the tabs stay put when the
+   lists are short. */
+.sheet:has(.addsheet__tabs) {
+  height: min(88dvh, 760px);
+}
+
+.sheet:has(.addsheet__tabs) .sheet__panel {
+  height: 100%;
+}
+
+.sheet:has(.addsheet__tabs) .sheet__body {
+  flex: 1;
+  align-content: start;
+}
+
+.addsheet__panel .newtask {
+  padding: 0;
+}
+
 .addtask__row {
   display: flex;
   gap: 8px;
