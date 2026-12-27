@@ -9,7 +9,7 @@
 // - `id` only has to be new and stay the same.
 
 /** The version this build is. Bump with every release, fixes included. */
-export const APP_VERSION = '2.0.1-beta';
+export const APP_VERSION = '2.0.2-beta';
 
 /** How a version is shown in the app: "v1.1.0-beta". */
 export const versionLabel = (version: string) => `v${version}`;
@@ -66,6 +66,10 @@ export const RELEASES: readonly ReleaseNote[] = [
       'Subs open as soon as the week starts, and runs to win moves by the difference in runs.',
     ],
     patches: [
+      {
+        version: '2.0.2-beta',
+        fixed: ['Planning a day: Add a task opens on New, so you can make a task right there. Your other tasks are under Tasks.'],
+      },
       {
         version: '2.0.1-beta',
         fixed: ['Adding a task to a day opens on New, with Bench and Tasks one tap away.', 'Buttons with an icon are centred.', 'Team names with a hyphen no longer look spaced out in the standings.'],

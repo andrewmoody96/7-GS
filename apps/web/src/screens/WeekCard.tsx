@@ -14,7 +14,8 @@ import { usePatchLineup, useTasksQuery, useWeekQuery, useWeeksQuery } from '../a
 import { EntryPills } from '../components/EntryPills';
 import { HelpButton } from '../components/Help';
 import { IconCheck, IconDown, IconEdit, IconLock, IconMoreHorizontal, IconPlus, IconStar, IconUp, IconX } from '../components/icons';
-import { AddFromRoster, Warnings } from '../components/LineupEditor';
+import { Warnings } from '../components/LineupEditor';
+import { PlanAddSheet } from '../components/PlanAddSheet';
 import { PinchHitSheet } from '../components/PinchHitSheet';
 import { Sheet } from '../components/Sheet';
 import { EmptyState, ErrorPanel, Loading } from '../components/States';
@@ -419,7 +420,7 @@ function PlayedDayGame({ game, isToday, roster }: { game: GameDto; isToday: bool
         slots(bench).filter((_, j) => j !== i),
       ),
     removeBench: (i: number) => commit(slots(lineup), slots(bench).filter((_, j) => j !== i)),
-    add: (task: TaskDto, role: 'lineup' | 'bench') =>
+    add: (task: Pick<TaskDto, 'id'>, role: 'lineup' | 'bench') =>
       role === 'lineup'
         ? commit([...slots(lineup), { taskId: task.id, required: false }], slots(bench), () => setAdding(false))
         : commit(slots(lineup), [...slots(bench), { taskId: task.id, required: false }], () => setAdding(false)),
@@ -637,16 +638,16 @@ function PlayedDayGame({ game, isToday, roster }: { game: GameDto; isToday: bool
             onClose={() => setMenu(null)}
             act={act}
           />
-          <Sheet open={adding} onClose={() => setAdding(false)} kicker={`${dow} · ${game.starterName}`} title={`Add a task to ${dow}`}>
-            {oneOffs.size > 0 ? <p className="fine">{vocab.week.oneOffHint}</p> : null}
-            <AddFromRoster
-              tasks={roster}
-              used={new Set(game.entries.map((e) => e.taskId))}
-              onAdd={(task, role) => {
-                if (!busy) act.add(task, role);
-              }}
-            />
-          </Sheet>
+          <PlanAddSheet
+            open={adding}
+            onClose={() => setAdding(false)}
+            kicker={`${dow} · ${game.starterName}`}
+            title={`Add a task to ${dow}`}
+            roster={roster}
+            used={new Set(game.entries.map((e) => e.taskId))}
+            busy={busy}
+            onAdd={act.add}
+          />
         </>
       ) : null}
       {policy === 'additions_only' ? (
