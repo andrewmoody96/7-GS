@@ -186,6 +186,37 @@ describe('Lineups: the weekly lineup card', () => {
     expect(screen.queryByRole('button', { name: /^Add a task$/ })).toBeNull();
   });
 
+  it('creates a new task on a planned day, and adds an existing one from Tasks', async () => {
+    const user = userEvent.setup();
+    const { api } = renderWithApp(<LineupsScreen />, '/team/lineups');
+    expect(await screen.findByText('Week in progress — add only')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Next week/ }));
+    await user.click(await screen.findByRole('button', { name: 'Add a task to Mon' }, { timeout: 3000 }));
+    let dialog = await screen.findByRole('dialog');
+    // It opens on New: name it, then put it in the lineup.
+    expect(within(dialog).getByRole('tab', { name: 'New' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Lineup' })).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Task'), 'Renew library card');
+    await user.click(within(dialog).getByRole('button', { name: 'Lineup' }));
+    const monday = async () => {
+      const weeks = (await api.call('listWeeks')).weeks;
+      const week = await api.call('getWeek', { params: { startDate: weeks[weeks.length - 1]!.startDate } });
+      return week.games.find((g) => g.playedDate === week.startDate)!;
+    };
+    await waitFor(async () => expect((await monday()).entries.find((e) => e.taskName === 'Renew library card')).toMatchObject({ role: 'lineup', required: false }));
+    expect((await api.call('listTasks')).tasks.find((t) => t.name === 'Renew library card')).toMatchObject({ kind: 'one_off' });
+
+    // Tasks lists the rest, onto the bench this time.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Add a task to Mon' }));
+    dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('tab', { name: 'Tasks' }));
+    const row = within(dialog).getAllByRole('listitem')[0]!;
+    const name = row.querySelector('.addlist__name')!.firstChild!.textContent!;
+    await user.click(within(row).getByRole('button', { name: 'Bench' }));
+    await waitFor(async () => expect((await monday()).entries.find((e) => e.taskName === name)).toMatchObject({ role: 'bench' }));
+  });
+
   it('edits a planned day in place: a must-hit, the order and the bench', async () => {
     const user = userEvent.setup();
     const { api } = renderWithApp(<LineupsScreen />, '/team/lineups');
